@@ -1,0 +1,3985 @@
+﻿<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>本地控制台</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f4f6f8;
+      --panel: #ffffff;
+      --panel-soft: #f9fbfc;
+      --panel-2: #eef3f4;
+      --text: #17212b;
+      --muted: #66768a;
+      --line: #d7e0e7;
+      --line-strong: #b9c7d3;
+      --brand: #0f766e;
+      --brand-2: #0b5f59;
+      --accent: #2563eb;
+      --accent-soft: #eff6ff;
+      --success-soft: #ecfdf5;
+      --warn: #b45309;
+      --danger: #b42318;
+      --shadow: 0 16px 42px rgba(17, 24, 39, 0.11);
+      --shadow-soft: 0 6px 18px rgba(17, 24, 39, 0.07);
+      --radius: 8px;
+      --composer-height: 184px;
+      font-family: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      overflow: hidden;
+      background:
+        linear-gradient(180deg, #f9fafb 0%, var(--bg) 46%, #edf3f1 100%);
+      color: var(--text);
+      letter-spacing: 0;
+    }
+
+    button, input, textarea, select {
+      font: inherit;
+    }
+
+    button {
+      border: 1px solid var(--line);
+      background: var(--panel);
+      color: var(--text);
+      border-radius: 7px;
+      padding: 8px 11px;
+      cursor: pointer;
+      min-height: 36px;
+      transition: background 140ms ease, border-color 140ms ease, box-shadow 140ms ease, transform 140ms ease;
+    }
+
+    button:hover {
+      border-color: var(--line-strong);
+      box-shadow: var(--shadow-soft);
+    }
+    button:active { transform: translateY(1px); }
+    button.primary {
+      background: var(--brand);
+      border-color: var(--brand);
+      color: #fff;
+      box-shadow: 0 8px 18px rgba(15, 118, 110, 0.2);
+    }
+    button.primary:hover { background: var(--brand-2); }
+    button.danger { color: var(--danger); }
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    input, textarea, select {
+      width: 100%;
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--text);
+      border-radius: 7px;
+      padding: 9px 11px;
+      outline: none;
+      transition: border-color 140ms ease, box-shadow 140ms ease, background 140ms ease;
+    }
+
+    textarea { resize: vertical; line-height: 1.55; }
+    input:focus, textarea:focus, select:focus {
+      border-color: var(--brand);
+      box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.14);
+    }
+
+    .file-input-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .file-button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid var(--line);
+      background: var(--panel);
+      color: var(--text);
+      border-radius: 7px;
+      padding: 8px 11px;
+      cursor: pointer;
+      min-height: 36px;
+      transition: background 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+    }
+
+    .file-button:hover {
+      border-color: var(--line-strong);
+      box-shadow: var(--shadow-soft);
+    }
+
+    .app {
+      display: grid;
+      grid-template-columns: 360px minmax(0, 1fr);
+      height: 100vh;
+      min-height: 100vh;
+      overflow: hidden;
+    }
+
+    @supports (height: 100dvh) {
+      .app {
+        height: 100dvh;
+        min-height: 100dvh;
+      }
+    }
+
+    .mobile-shellbar,
+    .session-backdrop,
+    .drawer-close-btn,
+    .composer-toggle {
+      display: none;
+    }
+
+    .icon-text-btn {
+      width: 40px;
+      min-width: 40px;
+      height: 36px;
+      min-height: 36px;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+    }
+
+    .mobile-session-title {
+      min-width: 0;
+      flex: 1 1 auto;
+      font-weight: 700;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .session-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 24;
+      background: rgba(15, 23, 42, 0.38);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 160ms ease;
+    }
+
+    body.session-drawer-open .session-backdrop {
+      display: block;
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .sidebar {
+      position: sticky;
+      top: 0;
+      align-self: start;
+      background: rgba(255, 255, 255, 0.94);
+      border-right: 1px solid var(--line);
+      height: 100vh;
+      overflow: auto;
+      backdrop-filter: blur(12px);
+    }
+
+    .side-head {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--line);
+      padding: 15px 14px;
+    }
+
+    .brand-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    h1, h2 {
+      margin: 0;
+      font-size: 18px;
+      line-height: 1.25;
+      letter-spacing: 0;
+    }
+
+    h2 { font-size: 15px; }
+
+    .session-list {
+      display: grid;
+      gap: 9px;
+      padding: 12px;
+    }
+
+    .session-item {
+      position: relative;
+      width: 100%;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 6px;
+      align-items: center;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: var(--panel);
+      min-height: 66px;
+      box-shadow: 0 1px 0 rgba(17, 24, 39, 0.02);
+      transition: border-color 140ms ease, background 140ms ease, box-shadow 140ms ease;
+    }
+
+    .session-item:hover {
+      border-color: var(--line-strong);
+      box-shadow: var(--shadow-soft);
+    }
+
+    .session-item.active {
+      border-color: var(--brand);
+      background: var(--success-soft);
+      box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.08);
+    }
+
+    .session-item.running .session-title::after {
+      content: "进行中";
+      display: inline-flex;
+      align-items: center;
+      min-height: 18px;
+      margin-left: 8px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: #e0f2fe;
+      color: #0369a1;
+      font-size: 11px;
+      font-weight: 650;
+      vertical-align: 1px;
+    }
+
+    .session-main {
+      min-height: 64px;
+      border: 0;
+      background: transparent;
+      padding: 10px 4px 10px 10px;
+      text-align: left;
+      display: grid;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .session-menu-btn {
+      width: 34px;
+      height: 34px;
+      min-height: 34px;
+      padding: 0;
+      margin-right: 7px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      line-height: 1;
+      color: var(--muted);
+    }
+
+    .session-menu {
+      position: absolute;
+      right: 8px;
+      top: 44px;
+      z-index: 5;
+      display: none;
+      min-width: 118px;
+      padding: 6px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: var(--panel);
+      box-shadow: var(--shadow);
+    }
+
+    .session-item.menu-open .session-menu {
+      display: grid;
+      gap: 4px;
+    }
+
+    .session-menu button {
+      width: 100%;
+      min-height: 32px;
+      border: 0;
+      background: transparent;
+      padding: 6px 8px;
+      text-align: left;
+    }
+
+    .session-menu button:hover {
+      background: var(--panel-2);
+    }
+
+    .session-title {
+      font-weight: 650;
+      color: #101923;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .session-meta, .hint, .status {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    .main {
+      min-width: 0;
+      display: grid;
+      grid-template-rows: minmax(0, 1fr) var(--composer-height);
+      height: 100vh;
+      min-height: 100vh;
+      overflow: hidden;
+      position: relative;
+    }
+
+    @supports (height: 100dvh) {
+      .main {
+        height: 100dvh;
+        min-height: 100dvh;
+      }
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 3;
+      background: rgba(255, 255, 255, 0.9);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--line);
+      padding: 12px 16px;
+      display: none;
+      justify-content: flex-end;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .messages {
+      grid-row: 1;
+      grid-column: 1;
+      min-height: 0;
+      overflow: auto;
+      padding: 22px 20px;
+      display: grid;
+      align-content: start;
+      gap: 16px;
+    }
+
+    .jump-latest-btn {
+      grid-row: 1;
+      grid-column: 1;
+      align-self: end;
+      justify-self: center;
+      z-index: 4;
+      margin-bottom: 16px;
+      min-height: 34px;
+      padding: 7px 12px;
+      border-radius: 999px;
+      background: rgba(23, 33, 43, 0.92);
+      border-color: rgba(23, 33, 43, 0.92);
+      color: #fff;
+      box-shadow: 0 10px 24px rgba(17, 24, 39, 0.18);
+      font-size: 13px;
+      line-height: 1;
+    }
+
+    .jump-latest-btn:hover {
+      background: #0f172a;
+      border-color: #0f172a;
+      box-shadow: 0 12px 28px rgba(17, 24, 39, 0.24);
+    }
+
+    .empty {
+      max-width: 680px;
+      margin: 8vh auto;
+      padding: 0 10px;
+      color: var(--muted);
+      line-height: 1.7;
+    }
+
+    .msg {
+      max-width: 920px;
+      width: min(920px, 100%);
+      min-width: 0;
+      display: grid;
+      gap: 8px;
+      position: relative;
+    }
+
+    .msg.user { margin-left: auto; }
+    .msg.assistant { margin-right: auto; }
+
+    .message-body {
+      position: relative;
+      min-width: 0;
+      width: 100%;
+    }
+
+    .bubble {
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--panel);
+      padding: 13px 14px;
+      box-shadow: var(--shadow-soft);
+      white-space: normal;
+      line-height: 1.65;
+      overflow-wrap: anywhere;
+      user-select: text;
+      min-width: 0;
+    }
+
+    .bubble > :first-child { margin-top: 0; }
+    .bubble > :last-child { margin-bottom: 0; }
+    .bubble p { margin: 0 0 0.75em; }
+    .bubble h1,
+    .bubble h2,
+    .bubble h3,
+    .bubble h4 {
+      margin: 0.9em 0 0.45em;
+      font-weight: 700;
+      line-height: 1.35;
+    }
+    .bubble h1 { font-size: 1.35em; }
+    .bubble h2 { font-size: 1.22em; }
+    .bubble h3 { font-size: 1.12em; }
+    .bubble ul,
+    .bubble ol {
+      margin: 0.45em 0 0.8em 1.25em;
+      padding-left: 1.15em;
+    }
+    .bubble li { margin: 0.22em 0; }
+    .bubble blockquote {
+      margin: 0 0 0.75em;
+      padding: 0;
+      border-left: 0;
+      color: inherit;
+    }
+    .bubble code {
+      font-family: Consolas, "SFMono-Regular", "Cascadia Code", monospace;
+      font-size: 0.92em;
+      border-radius: 5px;
+      background: #eef2f7;
+      padding: 0.12em 0.32em;
+    }
+    .bubble pre {
+      margin: 0.75em 0;
+      padding: 12px;
+      border-radius: 8px;
+      background: #111827;
+      color: #e5e7eb;
+      overflow: auto;
+      white-space: pre;
+    }
+    .bubble .code-block {
+      position: relative;
+      margin: 0.75em 0;
+    }
+    .bubble .code-block pre {
+      margin: 0;
+      padding-top: 38px;
+    }
+    .bubble pre code {
+      background: transparent;
+      color: inherit;
+      padding: 0;
+      border-radius: 0;
+      font-size: 0.9em;
+    }
+    .copy-code-btn {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      z-index: 2;
+      min-height: 26px;
+      height: 26px;
+      padding: 0 9px;
+      border-radius: 999px;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      background: rgba(31, 41, 55, 0.92);
+      color: #e5e7eb;
+      font-size: 12px;
+      line-height: 1;
+      box-shadow: none;
+    }
+    .copy-code-btn:hover {
+      background: rgba(55, 65, 81, 0.96);
+      border-color: rgba(203, 213, 225, 0.42);
+      color: #fff;
+      box-shadow: none;
+    }
+    .bubble a {
+      color: var(--accent);
+      text-decoration: none;
+      border-bottom: 1px solid rgba(37, 99, 235, 0.28);
+    }
+    .bubble table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 0.7em 0;
+      font-size: 0.95em;
+    }
+    .bubble th,
+    .bubble td {
+      border: 1px solid var(--line);
+      padding: 7px 9px;
+      text-align: left;
+      vertical-align: top;
+    }
+    .bubble th {
+      background: var(--panel-soft);
+      font-weight: 700;
+    }
+    .bubble hr {
+      border: 0;
+      border-top: 1px solid var(--line);
+      margin: 0.85em 0;
+    }
+
+    .user .bubble {
+      background: linear-gradient(180deg, #e8f7f3 0%, #ddf0ec 100%);
+      border-color: #abd5cf;
+    }
+
+    .user .message-body {
+      display: grid;
+      justify-items: end;
+    }
+
+    .user .bubble {
+      width: fit-content;
+    }
+
+    .role {
+      display: none;
+    }
+
+    .copy-message-btn {
+      position: absolute;
+      right: 8px;
+      top: 8px;
+      z-index: 2;
+      min-height: 28px;
+      height: 28px;
+      padding: 0 9px;
+      border-radius: 999px;
+      border-color: var(--line);
+      background: rgba(255, 255, 255, 0.92);
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1;
+      box-shadow: none;
+      opacity: 0;
+      transition: opacity 120ms ease, background 120ms ease, color 120ms ease;
+    }
+
+    .message-body:hover .copy-message-btn,
+    .copy-message-btn:focus-visible {
+      opacity: 1;
+    }
+
+    @media (hover: none) {
+      .copy-message-btn {
+        opacity: 0.72;
+      }
+    }
+
+    .copy-message-btn:hover {
+      color: var(--text);
+      background: #fff;
+      box-shadow: var(--shadow-soft);
+    }
+
+    .image-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 10px;
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    .image-card {
+      min-width: 0;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      overflow: hidden;
+      background: var(--panel);
+      box-shadow: var(--shadow-soft);
+      transition: transform 140ms ease, box-shadow 140ms ease, border-color 140ms ease;
+    }
+
+    .image-card:hover {
+      transform: translateY(-1px);
+      border-color: var(--line-strong);
+      box-shadow: var(--shadow);
+    }
+
+    .image-card img {
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      aspect-ratio: 1 / 1;
+      object-fit: contain;
+      display: block;
+      background: var(--panel-2);
+      cursor: zoom-in;
+    }
+
+    .image-actions {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 8px;
+      align-items: center;
+      padding: 9px 10px;
+      background: var(--panel-soft);
+    }
+
+    .image-file {
+      flex: 1 1 auto;
+      min-width: 0;
+      color: var(--muted);
+      font-size: 12px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .image-action-buttons {
+      display: grid;
+      grid-template-columns: repeat(2, 34px);
+      gap: 6px;
+      align-items: center;
+      flex: 0 0 auto;
+      width: 74px;
+    }
+
+    .image-action-btn {
+      width: 34px;
+      height: 34px;
+      min-height: 34px;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: #fff;
+      color: var(--muted);
+      text-decoration: none;
+      box-shadow: none;
+    }
+
+    .image-action-btn:hover {
+      color: var(--brand-2);
+      border-color: #9ac7c1;
+      background: #f0fdfa;
+      box-shadow: var(--shadow-soft);
+    }
+
+    .image-action-btn svg {
+      width: 17px;
+      height: 17px;
+      stroke: currentColor;
+      stroke-width: 2;
+      fill: none;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .sources {
+      display: grid;
+      gap: 5px;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--panel-soft);
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    .sources a {
+      color: var(--brand-2);
+      overflow-wrap: anywhere;
+    }
+
+    .board-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: none;
+      padding: 18px;
+      background: rgba(15, 23, 42, 0.62);
+      backdrop-filter: blur(6px);
+    }
+
+    .board-modal.active {
+      display: grid;
+      place-items: center;
+    }
+
+    .board-panel {
+      width: min(1100px, 100%);
+      max-height: calc(100vh - 36px);
+      display: grid;
+      grid-template-rows: auto auto minmax(0, 1fr);
+      background: var(--panel);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .board-head, .board-tools {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--line);
+      flex-wrap: wrap;
+    }
+
+    .board-head {
+      justify-content: space-between;
+    }
+
+    .board-tools input[type="color"] {
+      width: 38px;
+      height: 36px;
+      padding: 3px;
+    }
+
+    .board-tools input[type="range"] {
+      width: 130px;
+    }
+
+    .board-tools button.active {
+      background: var(--brand);
+      border-color: var(--brand);
+      color: #fff;
+    }
+
+    .board-canvas-wrap {
+      overflow: auto;
+      padding: 14px;
+      background: var(--panel-2);
+      display: grid;
+      place-items: start center;
+    }
+
+    #boardCanvas {
+      max-width: 100%;
+      height: auto;
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      touch-action: none;
+    }
+
+    .composer {
+      position: relative;
+      grid-row: 2;
+      grid-column: 1;
+      bottom: auto;
+      z-index: 3;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(14px);
+      border-top: 1px solid var(--line);
+      padding: 6px 14px 7px;
+      display: grid;
+      align-content: start;
+      gap: 5px;
+      height: var(--composer-height);
+      overflow: auto;
+      box-shadow: 0 -12px 30px rgba(17, 24, 39, 0.07);
+    }
+
+    .composer > .compose-tools,
+    .composer > .compose-row,
+    .composer > .upload-strip,
+    .composer > .status {
+      grid-column: 1 / -1;
+    }
+
+    .composer.mode-image {
+      grid-template-columns: minmax(0, auto) minmax(220px, 1fr);
+    }
+
+    .composer.mode-image #imageOptions {
+      grid-column: 1;
+    }
+
+    .composer.mode-image #referenceStrip.active {
+      grid-column: 2;
+      min-width: 0;
+      overflow-x: auto;
+      flex-wrap: nowrap;
+    }
+
+    .compose-tools {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .mode-tabs {
+      display: inline-flex;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      overflow: hidden;
+      width: fit-content;
+      background: var(--panel-soft);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+    }
+
+    .mode-tabs button {
+      border: 0;
+      border-radius: 0;
+      min-width: 96px;
+      min-height: 32px;
+      padding: 5px 10px;
+      background: transparent;
+      box-shadow: none;
+    }
+
+    .mode-tabs button.active {
+      background: var(--brand);
+      color: #fff;
+      box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.08);
+    }
+
+    .toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 28px;
+      color: var(--text);
+      font-size: 13px;
+      user-select: none;
+      padding: 0 2px;
+    }
+
+    .toggle input {
+      width: auto;
+      margin: 0;
+      accent-color: var(--brand);
+    }
+
+    .toggle:has(input:disabled) {
+      opacity: 0.5;
+    }
+
+    .compose-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 8px;
+      align-items: end;
+    }
+
+    #promptInput {
+      min-height: 58px;
+      max-height: 26vh;
+      padding: 7px 10px;
+      background: #fff;
+      box-shadow: inset 0 1px 2px rgba(17, 24, 39, 0.04);
+    }
+
+    .compose-actions {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(76px, 1fr));
+      gap: 6px;
+      min-width: 164px;
+    }
+
+    .compose-actions button {
+      min-height: 34px;
+      padding: 6px 10px;
+    }
+
+    .upload-strip {
+      display: none;
+      gap: 6px;
+      align-items: center;
+      flex-wrap: wrap;
+      padding: 2px 6px;
+      border: 1px solid transparent;
+      border-radius: var(--radius);
+    }
+
+    .upload-strip.active {
+      display: flex;
+    }
+
+    .upload-strip .file-button,
+    .upload-strip button,
+    .reference-strip .file-button,
+    .reference-strip button {
+      min-height: 32px;
+      padding: 5px 10px;
+    }
+
+    .upload-preview {
+      display: flex;
+      gap: 6px;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+    }
+
+    .upload-thumb {
+      width: 58px;
+      display: grid;
+      gap: 3px;
+    }
+
+    .upload-thumb img {
+      width: 58px;
+      height: 58px;
+      object-fit: cover;
+      border-radius: var(--radius);
+      border: 1px solid var(--line);
+      background: var(--panel-2);
+      box-shadow: var(--shadow-soft);
+    }
+
+    .upload-thumb button {
+      min-height: 24px;
+      padding: 3px 6px;
+      font-size: 12px;
+    }
+
+    .reference-strip {
+      display: none;
+      gap: 6px;
+      align-items: center;
+      flex-wrap: wrap;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 4px 6px;
+      background: var(--panel-soft);
+    }
+
+    .reference-strip.active {
+      display: flex;
+    }
+
+    .reference-strip img {
+      width: 48px;
+      height: 48px;
+      object-fit: cover;
+      border-radius: var(--radius);
+      border: 1px solid var(--line);
+    }
+
+    .reference-preview-list {
+      display: flex;
+      gap: 6px;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      align-items: center;
+    }
+
+    .reference-thumb {
+      width: 56px;
+      display: grid;
+      gap: 3px;
+    }
+
+    .reference-thumb img {
+      width: 56px;
+      height: 56px;
+      object-fit: cover;
+      border-radius: var(--radius);
+      border: 1px solid var(--line);
+      background: var(--panel-2);
+      box-shadow: var(--shadow-soft);
+    }
+
+    .reference-thumb button {
+      min-height: 24px;
+      padding: 2px 5px;
+      font-size: 12px;
+    }
+
+    .composer .status {
+      font-size: 11px;
+      line-height: 1.25;
+    }
+
+    .field {
+      display: grid;
+      gap: 6px;
+    }
+
+    .field label {
+      font-size: 13px;
+      font-weight: 650;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .section {
+      display: grid;
+      gap: 10px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .section:last-child { border-bottom: 0; }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    #imageOptions {
+      flex-wrap: nowrap;
+      align-items: center;
+    }
+
+    #imageOptions select {
+      width: auto;
+      min-width: 136px;
+      flex: 0 0 148px;
+    }
+
+    #imageSize {
+      flex-basis: 166px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      min-height: 28px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 3px 9px;
+      font-size: 12px;
+      color: var(--muted);
+      background: var(--accent-soft);
+      border-color: #bfdbfe;
+      color: #1d4ed8;
+      font-weight: 650;
+    }
+
+    @media (min-width: 761px) {
+      body {
+        background: #fff;
+      }
+
+      .app {
+        grid-template-columns: 360px minmax(0, 1fr);
+      }
+
+      .sidebar {
+        background: #f7f7f8;
+        border-right-color: #e5e7eb;
+        backdrop-filter: none;
+      }
+
+      .side-head {
+        background: #f7f7f8;
+        border-bottom: 0;
+        backdrop-filter: none;
+        padding: 14px 12px 8px;
+      }
+
+      .brand-row {
+        margin-bottom: 8px;
+      }
+
+      .brand-row h1 {
+        font-size: 16px;
+      }
+
+      #newSessionBtn {
+        width: 36px;
+        min-width: 36px;
+        height: 36px;
+        min-height: 36px;
+        padding: 0;
+        border-color: transparent;
+        background: transparent;
+        font-size: 20px;
+      }
+
+      #newSessionBtn:hover,
+      .session-menu-btn:hover {
+        background: #ececf1;
+        border-color: transparent;
+        box-shadow: none;
+      }
+
+      .session-list {
+        gap: 3px;
+        padding: 6px 8px 14px;
+      }
+
+      .session-item {
+        min-height: 44px;
+        border-color: transparent;
+        border-radius: 8px;
+        background: transparent;
+        box-shadow: none;
+      }
+
+      .session-item:hover {
+        border-color: transparent;
+        background: #ececf1;
+        box-shadow: none;
+      }
+
+      .session-item.active {
+        border-color: transparent;
+        background: #e8e8ed;
+        box-shadow: none;
+      }
+
+      .session-main {
+        min-height: 44px;
+        padding: 8px 4px 8px 10px;
+      }
+
+      .session-title {
+        font-weight: 600;
+      }
+
+      .session-meta {
+        display: none;
+      }
+
+      .session-menu-btn {
+        width: 32px;
+        height: 32px;
+        min-height: 32px;
+        margin-right: 5px;
+        border-color: transparent;
+        background: transparent;
+        box-shadow: none;
+      }
+
+      .main {
+        --composer-height: auto;
+        grid-template-rows: minmax(0, 1fr) auto;
+        background: #fff;
+      }
+
+      .messages {
+        padding: 20px max(22px, calc((100% - 1120px) / 2)) 12px;
+        gap: 16px;
+        background: #fff;
+        scroll-padding-bottom: 18px;
+      }
+
+      .empty {
+        max-width: 860px;
+        margin: 8vh auto 0;
+        text-align: center;
+        color: #6b7280;
+      }
+
+      .msg {
+        max-width: 1120px;
+        width: 100%;
+        gap: 5px;
+      }
+
+      .msg.assistant {
+        margin-right: auto;
+        margin-left: 0;
+      }
+
+      .msg.user {
+        justify-items: end;
+      }
+
+      .role {
+        padding: 0;
+        color: #6b7280;
+      }
+
+      .assistant .bubble {
+        width: 100%;
+        padding: 0;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+        box-shadow: none;
+      }
+
+      .user .bubble {
+        max-width: min(68%, 720px);
+        padding: 10px 14px;
+        border: 0;
+        border-radius: 18px;
+        background: #f4f4f4;
+        box-shadow: none;
+      }
+
+      .image-grid {
+        grid-template-columns: repeat(auto-fill, minmax(320px, 520px));
+        justify-content: start;
+        align-items: start;
+        gap: 12px;
+      }
+
+      .image-card img {
+        height: auto;
+        max-height: min(60vh, 620px);
+      }
+
+      .composer {
+        width: min(980px, calc(100% - 44px));
+        height: auto;
+        max-height: 42vh;
+        justify-self: center;
+        margin: 0 auto 10px;
+        padding: 8px;
+        gap: 6px;
+        border: 1px solid #d9d9e3;
+        border-radius: 22px;
+        background: rgba(255, 255, 255, 0.96);
+        box-shadow: 0 8px 30px rgba(15, 23, 42, 0.11);
+        overflow-x: hidden;
+      }
+
+      .composer > .compose-tools,
+      .composer > .compose-row,
+      .composer > .upload-strip,
+      .composer > .status {
+        grid-column: 1 / -1;
+      }
+
+      .composer.mode-image {
+        grid-template-columns: 1fr;
+      }
+
+      .composer.mode-image #imageOptions,
+      .composer.mode-image #referenceStrip.active {
+        grid-column: 1 / -1;
+      }
+
+      .compose-tools {
+        order: 2;
+        display: grid;
+        grid-template-columns: auto auto minmax(0, 1fr);
+        justify-content: start;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .mode-tabs {
+        border-radius: 999px;
+        background: #f4f4f5;
+        box-shadow: none;
+      }
+
+      .mode-tabs button {
+        min-width: 76px;
+        min-height: 30px;
+        border-radius: 999px;
+        padding: 4px 12px;
+      }
+
+      .mode-tabs button.active {
+        background: #111827;
+        color: #fff;
+      }
+
+      .toggle {
+        min-height: 30px;
+        padding: 0 8px;
+        border-radius: 999px;
+        background: #f4f4f5;
+      }
+
+      .compose-row {
+        order: 1;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: end;
+        gap: 10px;
+      }
+
+      #promptInput {
+        min-height: 54px;
+        max-height: 22vh;
+        padding: 8px 10px;
+        border: 0;
+        border-radius: 16px;
+        background: transparent;
+        box-shadow: none;
+      }
+
+      #promptInput:focus {
+        border-color: transparent;
+        box-shadow: none;
+      }
+
+      .compose-actions {
+        min-width: 0;
+        display: flex;
+        gap: 7px;
+      }
+
+      .compose-actions button {
+        width: 40px;
+        min-width: 40px;
+        height: 40px;
+        min-height: 40px;
+        padding: 0;
+        border-radius: 999px;
+      }
+
+      #sendBtn {
+        font-size: 0;
+      }
+
+      #sendBtn::after {
+        content: "↑";
+        font-size: 22px;
+        line-height: 1;
+      }
+
+      #stopBtn {
+        font-size: 0;
+      }
+
+      #stopBtn::after {
+        content: "■";
+        font-size: 12px;
+        line-height: 1;
+      }
+
+      #stopBtn:disabled {
+        display: none;
+      }
+
+      .upload-strip,
+      .reference-strip,
+      #imageOptions {
+        order: 3;
+        padding: 6px;
+        border-color: #ececf1;
+        border-radius: 14px;
+        background: #f7f7f8;
+      }
+
+      #imageOptions {
+        display: flex;
+        flex-wrap: nowrap;
+      }
+    }
+
+    @media (max-width: 1120px) {
+      .app {
+        grid-template-columns: 330px minmax(0, 1fr);
+      }
+    }
+
+    @media (max-width: 760px) {
+      html,
+      body {
+        height: 100%;
+      }
+
+      body {
+        overflow: hidden;
+        background: var(--bg);
+      }
+
+      .app {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto minmax(0, 1fr);
+        width: 100vw;
+        max-width: 100vw;
+        height: 100vh;
+        min-height: 100vh;
+        overflow: hidden;
+      }
+
+      .mobile-shellbar {
+        display: flex;
+        min-width: 0;
+        align-items: center;
+        gap: 8px;
+        padding: calc(8px + env(safe-area-inset-top)) 10px 8px;
+        background: rgba(255, 255, 255, 0.94);
+        border-bottom: 1px solid var(--line);
+        box-shadow: 0 8px 22px rgba(17, 24, 39, 0.06);
+        z-index: 10;
+      }
+
+      @supports (height: 100dvh) {
+        .app {
+          height: 100dvh;
+          min-height: 100dvh;
+        }
+      }
+
+      .sidebar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        z-index: 25;
+        align-self: auto;
+        height: 100vh;
+        min-height: 0;
+        min-width: 0;
+        width: min(86vw, 320px);
+        max-width: min(86vw, 320px);
+        border-right: 1px solid var(--line);
+        border-bottom: 0;
+        overflow: auto;
+        box-shadow: var(--shadow);
+        transform: translateX(-105%);
+        transition: transform 180ms ease;
+      }
+
+      @supports (height: 100dvh) {
+        .sidebar {
+          height: 100dvh;
+        }
+      }
+
+      body.session-drawer-open .sidebar {
+        transform: translateX(0);
+      }
+
+      .topbar, .composer {
+        backdrop-filter: none;
+      }
+
+      .side-head {
+        position: sticky;
+        top: 0;
+        padding: calc(10px + env(safe-area-inset-top)) 12px 8px;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .brand-row {
+        margin-bottom: 0;
+      }
+
+      h1 {
+        font-size: 16px;
+      }
+
+      #newSessionBtn {
+        width: 40px;
+        min-width: 40px;
+        height: 36px;
+        min-height: 36px;
+        padding: 0;
+      }
+
+      .drawer-close-btn {
+        width: 40px;
+        min-width: 40px;
+        height: 36px;
+        min-height: 36px;
+        padding: 0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 20px;
+      }
+
+      .session-list {
+        grid-auto-flow: row;
+        grid-auto-columns: auto;
+        grid-template-columns: 1fr;
+        grid-template-rows: none;
+        gap: 8px;
+        padding: 10px 12px 14px;
+        min-width: 0;
+        max-width: 100%;
+        overflow-x: visible;
+        overflow-y: visible;
+        scroll-snap-type: none;
+      }
+
+      .session-list::-webkit-scrollbar {
+        display: initial;
+      }
+
+      .session-item {
+        min-height: 58px;
+      }
+
+      .session-main {
+        min-height: 56px;
+        padding: 8px 4px 8px 10px;
+      }
+
+      .session-title {
+        font-size: 13px;
+      }
+
+      .session-meta {
+        font-size: 11px;
+      }
+
+      .session-menu-btn {
+        width: 36px;
+        height: 36px;
+        min-height: 36px;
+        margin-right: 6px;
+      }
+
+      .session-menu {
+        position: static;
+        grid-column: 1 / -1;
+        min-width: 0;
+        margin: 0 8px 8px;
+        box-shadow: var(--shadow-soft);
+      }
+
+      .main {
+        --composer-height: 190px;
+        min-height: 0;
+        min-width: 0;
+        width: 100%;
+        max-width: 100vw;
+        height: 100%;
+        overflow: hidden;
+        grid-template-rows: minmax(0, 1fr) var(--composer-height);
+      }
+
+      body.composer-expanded .main {
+        --composer-height: min(312px, 52vh);
+      }
+
+      .topbar {
+        position: relative;
+        top: auto;
+        justify-content: flex-end;
+        gap: 8px;
+        padding: 8px 10px;
+        z-index: 2;
+        min-width: 0;
+        width: 100%;
+      }
+
+      .toolbar {
+        justify-content: flex-end;
+      }
+
+      .pill {
+        min-height: 30px;
+        white-space: nowrap;
+      }
+
+      .messages {
+        min-height: 0;
+        min-width: 0;
+        overflow: auto;
+        padding: 14px 10px;
+        gap: 12px;
+        overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
+      }
+
+      .empty {
+        margin: 28px auto;
+        font-size: 14px;
+      }
+
+      .msg {
+        max-width: 100%;
+        gap: 6px;
+      }
+
+      .bubble {
+        padding: 11px 12px;
+        font-size: 14.5px;
+        line-height: 1.6;
+      }
+
+      .image-grid {
+        grid-template-columns: repeat(auto-fit, minmax(148px, 1fr));
+        gap: 8px;
+      }
+
+      .image-actions {
+        grid-template-columns: 1fr;
+        padding: 8px;
+      }
+
+      .image-action-btn {
+        width: 100%;
+        max-width: none;
+        height: 38px;
+        min-height: 38px;
+      }
+
+      .image-action-buttons {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        width: 100%;
+      }
+
+      .composer {
+        position: relative;
+        bottom: auto;
+        z-index: 3;
+        min-width: 0;
+        width: 100%;
+        overflow-y: auto;
+        overflow-x: hidden;
+        padding: 6px 10px calc(6px + env(safe-area-inset-bottom));
+        gap: 5px;
+        -webkit-overflow-scrolling: touch;
+      }
+
+      @supports (height: 100dvh) {
+        .main {
+          --composer-height: 190px;
+        }
+
+        body.composer-expanded .main {
+          --composer-height: min(312px, 52dvh);
+        }
+
+        .composer {
+          height: var(--composer-height);
+        }
+      }
+
+      .compose-tools {
+        display: flex;
+        flex-wrap: nowrap;
+        align-items: center;
+        justify-content: flex-start;
+        gap: 6px;
+        min-width: 0;
+      }
+
+      .mode-tabs {
+        display: flex;
+        min-width: 0;
+        flex: 0 0 188px;
+        width: 188px;
+        max-width: 100%;
+      }
+
+      .mode-tabs button {
+        flex: 0 0 50%;
+        min-width: 0;
+        width: 50%;
+        max-width: 50%;
+        min-height: 34px;
+        padding: 6px 9px;
+      }
+
+      .toggle {
+        flex: 0 0 24px;
+        white-space: nowrap;
+        min-width: 24px;
+        justify-content: center;
+      }
+
+      .toggle span {
+        display: none;
+      }
+
+      .composer-toggle {
+        display: inline-flex;
+        flex: 0 0 42px;
+        min-width: 42px;
+        width: 42px;
+        min-height: 34px;
+        padding: 6px 4px;
+        justify-content: center;
+      }
+
+      .compose-row {
+        display: grid;
+        grid-template-columns: 1fr;
+        position: static;
+        gap: 6px;
+        min-width: 0;
+        width: 100%;
+        max-width: 100%;
+      }
+
+      #promptInput {
+        min-height: 48px;
+        max-height: 16vh;
+        min-width: 0;
+        width: 100%;
+      }
+
+      @supports (height: 100dvh) {
+        #promptInput {
+          max-height: 16dvh;
+        }
+      }
+
+      .compose-actions {
+        grid-template-columns: 1fr;
+        min-width: 0;
+        width: 100%;
+        gap: 5px;
+        position: static;
+      }
+
+      .compose-actions button {
+        min-height: 34px;
+        padding: 5px 7px;
+      }
+
+      #stopBtn:disabled {
+        display: none;
+      }
+
+      .upload-strip,
+      .reference-strip,
+      #imageOptions {
+        align-items: stretch;
+        gap: 6px;
+      }
+
+      .composer.mode-image {
+        grid-template-columns: 1fr;
+      }
+
+      .composer.mode-image #imageOptions,
+      .composer.mode-image #referenceStrip.active {
+        grid-column: 1 / -1;
+      }
+
+      .composer.mode-image #referenceStrip.active {
+        flex-wrap: nowrap;
+      }
+
+      #imageOptions {
+        flex-wrap: nowrap;
+      }
+
+      .upload-strip.active,
+      .reference-strip.active {
+        display: flex;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+      }
+
+      .upload-strip .file-button,
+      .upload-strip button,
+      .reference-strip .file-button,
+      .reference-strip button {
+        min-width: 0;
+        width: auto;
+        flex: 0 0 auto;
+      }
+
+      .upload-strip .file-button,
+      .reference-strip .file-button {
+        order: 1;
+      }
+
+      #clearImagesBtn,
+      #clearReferenceBtn {
+        order: 2;
+      }
+
+      #imageOptions select {
+        width: 100%;
+        flex: 1 1 0;
+        min-width: 0;
+        padding: 7px 8px;
+      }
+
+      .upload-strip .hint,
+      .reference-strip .hint {
+        order: 3;
+        white-space: nowrap;
+      }
+
+      .upload-preview,
+      .reference-preview-list {
+        order: 4;
+        width: auto;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        padding-bottom: 2px;
+        -webkit-overflow-scrolling: touch;
+      }
+
+      .composer:not(.expanded) .upload-preview,
+      .composer:not(.expanded) .reference-preview-list,
+      .composer:not(.expanded) .upload-help,
+      .composer:not(.expanded) .status {
+        display: none;
+      }
+
+      .composer:not(.expanded) #uploadSummary,
+      .composer:not(.expanded) #referenceName {
+        max-width: 118px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .upload-thumb,
+      .reference-thumb {
+        flex: 0 0 auto;
+      }
+
+      .board-modal {
+        padding: 0;
+      }
+
+      .board-panel {
+        width: 100%;
+        height: 100vh;
+        max-height: 100vh;
+        border-radius: 0;
+      }
+
+      @supports (height: 100dvh) {
+        .board-panel {
+          height: 100dvh;
+          max-height: 100dvh;
+        }
+      }
+
+      .board-head,
+      .board-tools {
+        padding: 8px 10px;
+        gap: 6px;
+      }
+
+      .board-tools {
+        max-height: 30vh;
+        overflow: auto;
+      }
+
+      @supports (height: 100dvh) {
+        .board-tools {
+          max-height: 30dvh;
+        }
+      }
+
+      .board-tools button {
+        min-height: 38px;
+        padding: 7px 9px;
+      }
+
+      .board-tools input[type="range"] {
+        flex: 1 1 130px;
+        min-width: 110px;
+      }
+
+      .board-canvas-wrap {
+        padding: 10px;
+        place-items: start center;
+      }
+    }
+
+    @media (max-width: 420px) {
+      .topbar {
+        justify-content: flex-end;
+      }
+
+      .compose-tools {
+        align-items: center;
+      }
+
+      .toggle {
+        justify-self: auto;
+      }
+
+      .toggle {
+        min-height: 32px;
+      }
+
+      .image-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .upload-thumb,
+      .upload-thumb img {
+        width: 54px;
+      }
+
+      .upload-thumb img {
+        height: 54px;
+      }
+
+      .reference-thumb,
+      .reference-thumb img {
+        width: 52px;
+      }
+
+      .reference-thumb img {
+        height: 52px;
+      }
+    }
+
+    @media (max-width: 760px) {
+      .main {
+        grid-template-rows: minmax(0, 1fr) auto;
+      }
+
+      body.composer-expanded .main {
+        grid-template-rows: minmax(0, 1fr) auto;
+      }
+
+      .mobile-shellbar {
+        min-height: 52px;
+        padding: calc(7px + env(safe-area-inset-top)) 10px 7px;
+      }
+
+      .messages {
+        padding: 10px 10px 8px;
+      }
+
+      .composer {
+        height: auto !important;
+        max-height: 42vh;
+        padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+        gap: 8px;
+        background: rgba(255, 255, 255, 0.98);
+        border-top: 1px solid var(--line);
+        box-shadow: 0 -8px 20px rgba(17, 24, 39, 0.08);
+        overflow-x: hidden;
+        overflow-y: auto;
+      }
+
+      @supports (height: 100dvh) {
+        .composer {
+          max-height: 42dvh;
+        }
+
+        body.composer-expanded .composer {
+          max-height: 58dvh;
+        }
+      }
+
+      body.composer-expanded .composer {
+        max-height: 58vh;
+      }
+
+      .compose-tools {
+        order: 1;
+        display: grid;
+        grid-template-columns: minmax(0, 176px) 32px 32px;
+        align-items: center;
+        justify-content: start;
+        gap: 6px;
+        min-width: 0;
+        width: 100%;
+      }
+
+      .mode-tabs {
+        width: 176px;
+        height: 34px;
+        border-radius: 18px;
+      }
+
+      .mode-tabs button {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        height: 32px;
+        min-height: 0;
+        padding: 0 8px;
+        font-size: 14px;
+        line-height: 1;
+      }
+
+      .toggle {
+        display: grid;
+        place-items: center;
+        width: 32px;
+        min-width: 32px;
+        height: 34px;
+        min-height: 34px;
+        align-self: center;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+        padding: 0;
+        line-height: 1;
+      }
+
+      .toggle input {
+        display: block;
+        margin: 0;
+        width: 17px;
+        height: 17px;
+      }
+
+      .toggle span {
+        display: none;
+      }
+
+      .composer-toggle {
+        display: grid;
+        place-items: center;
+        width: 32px;
+        min-width: 32px;
+        height: 34px;
+        min-height: 34px;
+        align-self: center;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+        box-shadow: none;
+        padding: 0;
+        color: var(--muted);
+        font-size: 22px;
+        line-height: 1;
+      }
+
+      .composer-toggle:hover {
+        color: var(--brand);
+        background: transparent;
+        box-shadow: none;
+      }
+
+      .compose-row {
+        order: 2;
+        display: block;
+        position: relative;
+        width: 100%;
+        max-width: 100%;
+        padding: 5px 49px 5px 5px;
+        border: 1px solid var(--line);
+        border-radius: 24px;
+        background: #fff;
+        box-shadow: 0 2px 8px rgba(17, 24, 39, 0.06);
+      }
+
+      #promptInput {
+        display: block;
+        width: 100%;
+        min-height: 38px;
+        max-height: 112px;
+        border: 0;
+        border-radius: 18px;
+        padding: 9px 8px;
+        box-shadow: none;
+        resize: none;
+      }
+
+      #promptInput:focus {
+        border-color: transparent;
+        box-shadow: none;
+      }
+
+      .compose-actions {
+        position: absolute;
+        right: 5px;
+        bottom: 5px;
+        z-index: 2;
+        display: flex;
+        width: auto;
+        min-width: 0;
+        gap: 5px;
+      }
+
+      .compose-actions button {
+        width: 38px;
+        height: 38px;
+        min-height: 38px;
+        padding: 0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 50%;
+      }
+
+      #sendBtn {
+        font-size: 0;
+      }
+
+      #sendBtn::after {
+        content: "↑";
+        font-size: 22px;
+        line-height: 1;
+      }
+
+      #stopBtn {
+        font-size: 0;
+      }
+
+      #stopBtn::after {
+        content: "■";
+        font-size: 12px;
+        line-height: 1;
+      }
+
+      #stopBtn:disabled {
+        display: none;
+      }
+
+      .upload-strip,
+      #imageOptions,
+      .reference-strip,
+      .composer .status {
+        order: 3;
+      }
+
+      .composer:not(.expanded) .upload-strip,
+      .composer:not(.expanded) #imageOptions,
+      .composer:not(.expanded) .reference-strip,
+      .composer:not(.expanded) .status {
+        display: none !important;
+      }
+
+      .composer.expanded.mode-chat .upload-strip.active,
+      .composer.expanded.mode-image #imageOptions,
+      .composer.expanded.mode-image .reference-strip.active {
+        display: flex !important;
+      }
+
+      .composer.expanded.mode-chat #imageOptions,
+      .composer.expanded.mode-chat .reference-strip,
+      .composer.expanded.mode-image .upload-strip {
+        display: none !important;
+      }
+
+      .upload-strip.active,
+      .reference-strip.active,
+      #imageOptions {
+        width: 100%;
+        min-width: 0;
+        gap: 6px;
+        padding: 7px;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        background: var(--panel-soft);
+        overflow-x: auto;
+      }
+
+      #imageOptions {
+        flex-wrap: nowrap;
+      }
+
+      #imageOptions select {
+        min-width: 112px;
+        flex: 1 0 112px;
+      }
+
+      .upload-strip .file-button,
+      .upload-strip button,
+      .reference-strip .file-button,
+      .reference-strip button {
+        min-height: 32px;
+        flex: 0 0 auto;
+        padding: 5px 9px;
+      }
+
+      .upload-preview,
+      .reference-preview-list {
+        width: 100%;
+        min-width: 100%;
+        padding-top: 2px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="mobile-shellbar">
+      <button type="button" id="mobileSessionsBtn" class="icon-text-btn" aria-label="打开会话列表" aria-expanded="false">☰</button>
+      <div class="mobile-session-title" id="mobileSessionTitle">会话</div>
+      <button type="button" id="mobileNewSessionBtn" class="icon-text-btn" aria-label="新建会话">＋</button>
+    </div>
+    <div class="session-backdrop" id="sessionBackdrop" aria-hidden="true"></div>
+
+    <aside class="sidebar">
+      <div class="side-head">
+        <div class="brand-row">
+          <h1>本地控制台</h1>
+          <button id="newSessionBtn" title="新建会话">＋</button>
+          <button type="button" id="closeSessionsBtn" class="drawer-close-btn" aria-label="关闭会话列表">×</button>
+        </div>
+      </div>
+      <div class="session-list" id="sessionList"></div>
+    </aside>
+
+    <main class="main">
+      <div class="topbar">
+        <div class="toolbar">
+          <span class="pill" id="modelBadge">文字模式</span>
+        </div>
+      </div>
+
+      <section class="messages" id="messages"></section>
+      <button type="button" class="jump-latest-btn" id="jumpLatestBtn" hidden>最新内容 ↓</button>
+
+      <section class="composer mode-chat" id="composer">
+        <div class="compose-tools">
+          <div class="mode-tabs">
+            <button id="chatModeBtn" class="active">文字</button>
+            <button id="imageModeBtn">图片</button>
+          </div>
+          <label class="toggle">
+            <input id="webSearchToggle" type="checkbox">
+            <span>联网</span>
+          </label>
+          <button type="button" id="composerToggleBtn" class="composer-toggle" aria-expanded="false">＋</button>
+        </div>
+        <div class="compose-row">
+          <textarea id="promptInput" rows="2" placeholder="输入消息，Ctrl+Enter 发送"></textarea>
+          <div class="compose-actions">
+            <button class="primary" id="sendBtn">发送</button>
+            <button id="stopBtn" disabled>停止</button>
+          </div>
+        </div>
+        <div class="upload-strip active" id="chatUploadStrip">
+          <label class="file-button" for="chatImageInput">添加图片</label>
+          <input id="chatImageInput" class="file-input-hidden" type="file" accept="image/*" multiple>
+          <button id="clearImagesBtn">清空图片</button>
+          <span class="hint compact-summary" id="uploadSummary">未选择图片</span>
+          <span class="hint upload-help">文字模式可上传图片给模型识别处理。</span>
+          <div class="upload-preview" id="uploadPreview"></div>
+        </div>
+        <div class="toolbar" id="imageOptions" style="display:none">
+          <select id="imageSize">
+            <option value="auto">自动尺寸</option>
+            <option value="1024x1024">1K 方图</option>
+            <option value="1536x1024">横图 1536×1024</option>
+            <option value="1024x1536">竖图 1024×1536</option>
+          </select>
+          <select id="imageQuality">
+            <option value="auto">自动质量</option>
+            <option value="low">低</option>
+            <option value="medium">中</option>
+            <option value="high">高</option>
+          </select>
+          <select id="imageCount">
+            <option value="1">1 张</option>
+            <option value="2">2 张</option>
+            <option value="3">3 张</option>
+            <option value="4">4 张</option>
+          </select>
+        </div>
+        <div class="reference-strip" id="referenceStrip">
+          <label class="file-button" for="referenceImageInput">上传参考图</label>
+          <input id="referenceImageInput" class="file-input-hidden" type="file" accept="image/*" multiple>
+          <div class="reference-preview-list" id="referencePreviewList"></div>
+          <span class="hint" id="referenceName">未选择参考图</span>
+          <button id="clearReferenceBtn">清空参考图</button>
+        </div>
+        <div class="status" id="runStatus">就绪</div>
+      </section>
+    </main>
+  </div>
+
+  <div class="board-modal" id="boardModal" aria-hidden="true">
+    <div class="board-panel">
+      <div class="board-head">
+        <strong id="boardTitle">画板</strong>
+        <button type="button" id="boardCloseBtn">关闭</button>
+      </div>
+      <div class="board-tools">
+        <button type="button" id="boardPenBtn" class="active">画笔</button>
+        <button type="button" id="boardEraserBtn">橡皮</button>
+        <input id="boardColor" type="color" value="#ef4444" title="颜色">
+        <input id="boardSize" type="range" min="2" max="64" value="14" title="粗细">
+        <button type="button" id="boardUndoBtn">撤销</button>
+        <button type="button" id="boardClearBtn">清空</button>
+        <button type="button" class="primary" id="boardUseBtn">作为参考继续编辑</button>
+      </div>
+      <div class="board-canvas-wrap">
+        <canvas id="boardCanvas"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const state = {
+      settings: null,
+      sessions: [],
+      session: null,
+      mode: "chat",
+      webSearch: false,
+      running: false,
+      aborter: null,
+      jobs: {},
+      drafts: {},
+      draftSaves: {},
+      pendingUploads: [],
+      referenceImages: [],
+      board: null,
+      composerExpanded: false,
+      followMessages: true
+    };
+    const MAX_IMAGES = 20;
+    const APP_VERSION = "scroll-preserve-20260522-0058";
+    const SCROLL_BOTTOM_THRESHOLD = 88;
+    const SUPPORTED_IMAGE_SIZES = new Set(["auto", "1024x1024", "1536x1024", "1024x1536"]);
+    const SUPPORTED_IMAGE_QUALITIES = new Set(["auto", "low", "medium", "high"]);
+
+    const $ = (id) => document.getElementById(id);
+
+    function normalizeImageSizeValue(value) {
+      const next = String(value || "").trim();
+      return SUPPORTED_IMAGE_SIZES.has(next) ? next : "1024x1024";
+    }
+
+    function normalizeImageQualityValue(value) {
+      const next = String(value || "").trim();
+      return SUPPORTED_IMAGE_QUALITIES.has(next) ? next : "auto";
+    }
+
+    async function api(path, options = {}) {
+      const res = await fetch(path, {
+        ...options,
+        cache: "no-store",
+        headers: {
+          "Cache-Control": "no-store",
+          "Content-Type": "application/json",
+          ...(options.headers || {})
+        }
+      });
+      if (!res.ok) {
+        let detail = "";
+        try { detail = (await res.json()).error || ""; } catch { detail = await res.text(); }
+        throw new Error(detail || `HTTP ${res.status}`);
+      }
+      return res.json();
+    }
+
+    function setStatus(text) {
+      $("runStatus").textContent = text;
+    }
+
+    function isMessagesNearBottom(threshold = SCROLL_BOTTOM_THRESHOLD) {
+      const wrap = $("messages");
+      if (!wrap) return true;
+      return wrap.scrollHeight - wrap.scrollTop - wrap.clientHeight <= threshold;
+    }
+
+    function updateMessagesScrollState() {
+      state.followMessages = isMessagesNearBottom();
+      const button = $("jumpLatestBtn");
+      if (button) button.hidden = state.followMessages;
+    }
+
+    function scrollMessagesToBottom() {
+      const wrap = $("messages");
+      if (!wrap) return;
+      wrap.scrollTop = wrap.scrollHeight;
+      state.followMessages = true;
+      const button = $("jumpLatestBtn");
+      if (button) button.hidden = true;
+    }
+
+    function shouldFollowMessages() {
+      return state.followMessages || isMessagesNearBottom();
+    }
+
+    function followMessagesIfNeeded(shouldFollow) {
+      if (shouldFollow) scrollMessagesToBottom();
+      else updateMessagesScrollState();
+    }
+
+    function getMessagesScrollSnapshot() {
+      const wrap = $("messages");
+      if (!wrap) return null;
+      return {
+        top: wrap.scrollTop,
+        bottomOffset: wrap.scrollHeight - wrap.scrollTop - wrap.clientHeight,
+        follow: shouldFollowMessages()
+      };
+    }
+
+    function restoreMessagesScroll(snapshot) {
+      const wrap = $("messages");
+      if (!wrap || !snapshot) return;
+      if (snapshot.follow) {
+        scrollMessagesToBottom();
+        return;
+      }
+      const maxTop = Math.max(0, wrap.scrollHeight - wrap.clientHeight);
+      wrap.scrollTop = Math.max(0, Math.min(snapshot.top, maxTop));
+      state.followMessages = false;
+      const button = $("jumpLatestBtn");
+      if (button) button.hidden = false;
+    }
+
+    function activeSessionId() {
+      return state.session && state.session.id ? state.session.id : "";
+    }
+
+    function copyDraftImages(images) {
+      return Array.isArray(images) ? images.map((image) => ({ ...image })) : [];
+    }
+
+    function ensureDraft(id = activeSessionId()) {
+      if (!id) {
+        return {
+          prompt: "",
+          pendingUploads: [],
+          referenceImages: [],
+          mode: "chat",
+          webSearch: false
+        };
+      }
+      if (!state.drafts[id]) {
+        state.drafts[id] = {
+          prompt: "",
+          pendingUploads: [],
+          referenceImages: [],
+          mode: "chat",
+          webSearch: false
+        };
+      }
+      const draft = state.drafts[id];
+      draft.pendingUploads = copyDraftImages(draft.pendingUploads);
+      draft.referenceImages = copyDraftImages(draft.referenceImages);
+      draft.mode = draft.mode === "image" ? "image" : "chat";
+      draft.webSearch = Boolean(draft.webSearch);
+      return draft;
+    }
+
+    function saveCurrentDraft() {
+      const id = activeSessionId();
+      if (!id) return null;
+      const draft = ensureDraft(id);
+      const input = $("promptInput");
+      draft.prompt = input ? input.value : draft.prompt || "";
+      draft.pendingUploads = copyDraftImages(state.pendingUploads);
+      draft.referenceImages = copyDraftImages(state.referenceImages);
+      draft.mode = state.mode === "image" ? "image" : "chat";
+      draft.webSearch = Boolean(state.webSearch);
+      return draft;
+    }
+
+    function restoreDraft(id = activeSessionId()) {
+      const draft = ensureDraft(id);
+      state.pendingUploads = copyDraftImages(draft.pendingUploads);
+      state.referenceImages = copyDraftImages(draft.referenceImages);
+      state.webSearch = Boolean(draft.webSearch);
+      const toggle = $("webSearchToggle");
+      if (toggle) toggle.checked = state.webSearch;
+      const input = $("promptInput");
+      if (input) input.value = draft.prompt || "";
+      switchMode(draft.mode || "chat", { saveDraft: false });
+      renderUploadPreview();
+      renderReferenceImage();
+      updateRunControls();
+    }
+
+    function getSessionJob(id = activeSessionId()) {
+      return id ? state.jobs[id] || null : null;
+    }
+
+    function isSessionRunning(id = activeSessionId()) {
+      return Boolean(getSessionJob(id));
+    }
+
+    function jobLabel(job) {
+      if (!job) return "";
+      if (job.type === "image") return "正在生成图片";
+      if (job.type === "search") return "正在联网搜索";
+      return "正在输出";
+    }
+
+    function imageProgressText(data = {}) {
+      const index = Number(data.index || 0);
+      const count = Number(data.count || 0);
+      const saved = Number(data.saved || 0);
+      const referenceCount = Number(data.referenceCount || 0);
+      if (data.phase === "queued") return "图片任务已排队...";
+      if (data.phase === "validated") return "正在解析提示词...";
+      if (data.phase === "references_loading") return "正在读取参考图...";
+      if (data.phase === "references_ready") {
+        return referenceCount
+          ? `已读取 ${referenceCount} 张参考图，准备生成 ${count || 1} 张图片...`
+          : `准备生成 ${count || 1} 张图片...`;
+      }
+      if (data.phase === "requesting") return `正在生成第 ${index || 1}/${count || 1} 张图片...`;
+      if (data.phase === "received") return `第 ${index || 1}/${count || 1} 张图片已返回，正在保存...`;
+      if (data.phase === "saved") return `已保存 ${saved || index || 1}/${count || saved || 1} 张图片...`;
+      if (data.phase === "finalizing") return "正在写入会话记录...";
+      if (data.phase === "done_saving") return "图片已保存，正在刷新展示...";
+      return "正在生成图片...";
+    }
+
+    function updateRunControls() {
+      const job = getSessionJob();
+      $("sendBtn").disabled = Boolean(job);
+      $("stopBtn").disabled = !job;
+      if (job) setStatus(jobLabel(job));
+    }
+
+    function startSessionJob(sessionId, job) {
+      state.jobs[sessionId] = {
+        sessionId,
+        type: job.type || "chat",
+        aborter: job.aborter || null,
+        tempMessages: Array.isArray(job.tempMessages) ? job.tempMessages : [],
+        assistantContent: job.assistantContent || "",
+        bubble: job.bubble || null
+      };
+      renderSessions();
+      updateRunControls();
+      return state.jobs[sessionId];
+    }
+
+    function finishSessionJob(sessionId) {
+      delete state.jobs[sessionId];
+      renderSessions();
+      updateRunControls();
+    }
+
+    async function refreshAfterJob(sessionId) {
+      const scrollSnapshot = activeSessionId() === sessionId ? getMessagesScrollSnapshot() : null;
+      await loadSessions(false);
+      if (activeSessionId() === sessionId) await openSession(sessionId, { preserveScroll: true, scrollSnapshot });
+      else renderSessions();
+    }
+
+    async function recoverStreamedAssistant(sessionId, content) {
+      const text = String(content || "").trim();
+      if (!sessionId || !text) return null;
+      const result = await api(`/api/sessions/${sessionId}/recover-assistant`, {
+        method: "POST",
+        body: JSON.stringify({ content: text })
+      });
+      return result.message || null;
+    }
+
+    function persistAssistantDraft(sessionId, draftId, content, options = {}) {
+      const text = String(content || "").trim();
+      if (!sessionId || !draftId || !text) return Promise.resolve(null);
+      const key = `${sessionId}:${draftId}`;
+      const now = Date.now();
+      const current = state.draftSaves[key] || { at: 0, promise: Promise.resolve(null), content: "" };
+      if (!options.force && now - current.at < 1200 && text.length - String(current.content || "").length < 300) {
+        return current.promise;
+      }
+      const payload = { id: draftId, content: text };
+      const promise = current.promise
+        .catch(() => null)
+        .then(() => api(`/api/sessions/${sessionId}/assistant-draft`, {
+          method: "POST",
+          body: JSON.stringify(payload)
+        }))
+        .catch(() => null);
+      state.draftSaves[key] = { at: now, promise, content: text };
+      return promise;
+    }
+
+    function stopCurrentSessionJob() {
+      const job = getSessionJob();
+      if (job && job.aborter) job.aborter.abort();
+    }
+
+    function formatTime(value) {
+      if (!value) return "";
+      return new Date(value).toLocaleString();
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? "").replace(/[&<>"']/g, (ch) => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#039;"
+      })[ch]);
+    }
+
+    function renderInlineMarkdown(value) {
+      const codeSpans = [];
+      let html = escapeHtml(value).replace(/`([^`\n]+)`/g, (_, code) => {
+        const token = `%%INLINECODE${codeSpans.length}%%`;
+        codeSpans.push(`<code>${code}</code>`);
+        return token;
+      });
+      html = html
+        .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noreferrer">$1</a>')
+        .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+        .replace(/__([^_]+)__/g, "<strong>$1</strong>")
+        .replace(/(^|[^\*])\*([^*\n]+)\*(?!\*)/g, "$1<em>$2</em>")
+        .replace(/(^|[^_])_([^_\n]+)_(?!_)/g, "$1<em>$2</em>");
+      codeSpans.forEach((code, index) => {
+        html = html.replace(`%%INLINECODE${index}%%`, code);
+      });
+      return html;
+    }
+
+    function splitMarkdownTableRow(line) {
+      return String(line || "")
+        .trim()
+        .replace(/^\|/, "")
+        .replace(/\|$/, "")
+        .split("|")
+        .map((cell) => cell.trim());
+    }
+
+    function isMarkdownTableSeparator(line) {
+      const cells = splitMarkdownTableRow(line).map((cell) => cell.replace(/\s+/g, ""));
+      return cells.length > 1 && cells.every((cell) => /^:?-{3,}:?$/.test(cell));
+    }
+
+    function isMarkdownTableRow(line) {
+      const cells = splitMarkdownTableRow(line);
+      return cells.length > 1 && String(line || "").includes("|");
+    }
+
+    function isMarkdownQuoteLine(line) {
+      return /^\s*(?:>+|(?:&gt;)+)/i.test(String(line || "").trim());
+    }
+
+    function stripMarkdownQuote(line) {
+      let text = String(line || "").trim();
+      while (/^(?:>+|(?:&gt;)+)/i.test(text)) {
+        text = text.replace(/^(?:>+|(?:&gt;)+)\s?/i, "").trimStart();
+      }
+      return text;
+    }
+
+    function cleanMarkdownForCopy(value) {
+      return String(value || "")
+        .replace(/\r\n/g, "\n")
+        .replace(/```[a-zA-Z0-9_-]*\n([\s\S]*?)```/g, "$1")
+        .split("\n")
+        .map((line) => stripMarkdownQuote(line)
+          .replace(/^\s{0,3}#{1,6}\s+/, "")
+          .replace(/^\s*[-*+]\s+/, "")
+          .replace(/^\s*\d+\.\s+/, "")
+          .replace(/^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/, "")
+          .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, "$1 ($2)")
+          .replace(/[*_`]+/g, ""))
+        .filter((line, index, lines) => line.trim() || (lines[index - 1] && lines[index - 1].trim()))
+        .join("\n")
+        .trim();
+    }
+
+    function renderMarkdown(value) {
+      const text = String(value || "").replace(/\r\n/g, "\n");
+      if (!text.trim()) return "";
+      const fences = [];
+      const withoutFences = text.replace(/```[^\n]*\n([\s\S]*?)```/g, (_, code) => {
+        const token = `%%CODEBLOCK${fences.length}%%`;
+        fences.push(`<div class="code-block"><button type="button" class="copy-code-btn" aria-label="复制代码">复制</button><pre><code>${escapeHtml(code.replace(/\n$/, ""))}</code></pre></div>`);
+        return `\n${token}\n`;
+      });
+      const lines = withoutFences.split("\n");
+      const html = [];
+      let paragraph = [];
+      let list = null;
+
+      const flushParagraph = () => {
+        if (!paragraph.length) return;
+        html.push(`<p>${renderInlineMarkdown(paragraph.join("\n")).replace(/\n/g, "<br>")}</p>`);
+        paragraph = [];
+      };
+      const flushList = () => {
+        if (!list) return;
+        html.push(`<${list.type}>${list.items.map((item) => `<li>${renderInlineMarkdown(item)}</li>`).join("")}</${list.type}>`);
+        list = null;
+      };
+
+      for (let lineIndex = 0; lineIndex < lines.length; lineIndex += 1) {
+        const rawLine = lines[lineIndex];
+        const line = rawLine.replace(/\s+$/, "");
+        const trimmed = line.trim();
+        if (!trimmed) {
+          flushParagraph();
+          flushList();
+          continue;
+        }
+        if (isMarkdownQuoteLine(trimmed)) {
+          flushParagraph();
+          flushList();
+          const quoteLines = [];
+          while (lineIndex < lines.length) {
+            const quoteTrimmed = String(lines[lineIndex] || "").trim();
+            if (!quoteTrimmed) {
+              quoteLines.push("");
+              lineIndex += 1;
+              continue;
+            }
+            if (!isMarkdownQuoteLine(quoteTrimmed)) break;
+            quoteLines.push(stripMarkdownQuote(quoteTrimmed));
+            lineIndex += 1;
+          }
+          lineIndex -= 1;
+          const quoteHtml = renderMarkdown(quoteLines.join("\n"));
+          if (quoteHtml) html.push(`<blockquote>${quoteHtml}</blockquote>`);
+          continue;
+        }
+        const nextLine = lines[lineIndex + 1] ? lines[lineIndex + 1].trim() : "";
+        if (isMarkdownTableRow(trimmed) && isMarkdownTableSeparator(nextLine)) {
+          flushParagraph();
+          flushList();
+          const headers = splitMarkdownTableRow(trimmed);
+          const rows = [];
+          lineIndex += 2;
+          while (lineIndex < lines.length && isMarkdownTableRow(lines[lineIndex].trim())) {
+            rows.push(splitMarkdownTableRow(lines[lineIndex].trim()));
+            lineIndex += 1;
+          }
+          lineIndex -= 1;
+          const head = headers.map((cell) => `<th>${renderInlineMarkdown(cell)}</th>`).join("");
+          const body = rows.map((row) => `<tr>${headers.map((_, index) => `<td>${renderInlineMarkdown(row[index] || "")}</td>`).join("")}</tr>`).join("");
+          html.push(`<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`);
+          continue;
+        }
+        if (/^%%CODEBLOCK\d+%%$/.test(trimmed)) {
+          flushParagraph();
+          flushList();
+          html.push(trimmed);
+          continue;
+        }
+        if (/^(-{3,}|\*{3,}|_{3,})$/.test(trimmed)) {
+          flushParagraph();
+          flushList();
+          html.push("<hr>");
+          continue;
+        }
+        const heading = trimmed.match(/^(#{1,4})\s+(.+)$/);
+        if (heading) {
+          flushParagraph();
+          flushList();
+          html.push(`<h${heading[1].length}>${renderInlineMarkdown(heading[2])}</h${heading[1].length}>`);
+          continue;
+        }
+        const unordered = trimmed.match(/^[-*+]\s+(.+)$/);
+        const ordered = trimmed.match(/^\d+\.\s+(.+)$/);
+        if (unordered || ordered) {
+          flushParagraph();
+          const type = ordered ? "ol" : "ul";
+          if (!list || list.type !== type) flushList();
+          if (!list) list = { type, items: [] };
+          list.items.push((ordered || unordered)[1]);
+          continue;
+        }
+        paragraph.push(line);
+      }
+      flushParagraph();
+      flushList();
+
+      let output = html.join("");
+      fences.forEach((block, index) => {
+        output = output.replace(`%%CODEBLOCK${index}%%`, block);
+      });
+      return output;
+    }
+
+    function setBubbleMarkdown(bubble, content) {
+      if (!bubble) return;
+      bubble.innerHTML = renderMarkdown(content);
+      attachCodeCopyButtons(bubble);
+      const button = bubble.parentElement ? bubble.parentElement.querySelector(".copy-message-btn") : null;
+      if (button) button.dataset.copyText = cleanMarkdownForCopy(content);
+    }
+
+    function setStreamingBubbleMarkdown(bubble, content, sessionId) {
+      const shouldFollow = activeSessionId() === sessionId && shouldFollowMessages();
+      setBubbleMarkdown(bubble, content);
+      if (activeSessionId() === sessionId) followMessagesIfNeeded(shouldFollow);
+    }
+
+    async function copyPlainText(value) {
+      const text = String(value || "");
+      if (!text) return;
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+        return;
+      }
+      const textarea = document.createElement("textarea");
+      textarea.value = text;
+      textarea.setAttribute("readonly", "");
+      textarea.style.position = "fixed";
+      textarea.style.left = "-9999px";
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand("copy");
+      textarea.remove();
+    }
+
+    function attachCodeCopyButtons(root) {
+      const scope = root || document;
+      scope.querySelectorAll(".copy-code-btn").forEach((button) => {
+        button.onclick = async () => {
+          const block = button.closest(".code-block");
+          const code = block ? block.querySelector("code") : null;
+          await copyPlainText(code ? code.innerText : "");
+          button.textContent = "已复制";
+          window.setTimeout(() => { button.textContent = "复制"; }, 1200);
+        };
+      });
+    }
+
+    function cacheVersion(value) {
+      return encodeURIComponent(String(value || Date.now()));
+    }
+
+    function versionedUrl(url, version = "") {
+      if (!url || url.startsWith("data:")) return url || "";
+      const joiner = url.includes("?") ? "&" : "?";
+      return `${url}${joiner}v=${cacheVersion(version)}`;
+    }
+
+    function closeSessionMenus(except = null) {
+      document.querySelectorAll(".session-item.menu-open").forEach((item) => {
+        if (item === except) return;
+        item.classList.remove("menu-open");
+        const button = item.querySelector(".session-menu-btn");
+        if (button) button.setAttribute("aria-expanded", "false");
+      });
+    }
+
+    function toggleSessionMenu(item) {
+      const willOpen = !item.classList.contains("menu-open");
+      closeSessionMenus(item);
+      item.classList.toggle("menu-open", willOpen);
+      const button = item.querySelector(".session-menu-btn");
+      if (button) button.setAttribute("aria-expanded", String(willOpen));
+    }
+
+    function currentSessionTitle() {
+      return state.session && state.session.title ? state.session.title : "会话";
+    }
+
+    function updateMobileShell() {
+      const title = $("mobileSessionTitle");
+      if (title) title.textContent = currentSessionTitle();
+    }
+
+    function setSessionDrawer(open) {
+      document.body.classList.toggle("session-drawer-open", open);
+      const button = $("mobileSessionsBtn");
+      if (button) button.setAttribute("aria-expanded", String(open));
+      const backdrop = $("sessionBackdrop");
+      if (backdrop) backdrop.setAttribute("aria-hidden", String(!open));
+      if (!open) closeSessionMenus();
+    }
+
+    function setComposerExpanded(value) {
+      state.composerExpanded = Boolean(value);
+      document.body.classList.toggle("composer-expanded", state.composerExpanded);
+      const composer = $("composer");
+      if (composer) composer.classList.toggle("expanded", state.composerExpanded);
+      const button = $("composerToggleBtn");
+      if (button) {
+        button.textContent = state.composerExpanded ? "×" : "＋";
+        button.setAttribute("aria-expanded", String(state.composerExpanded));
+      }
+    }
+
+    function renderSessions() {
+      const wrap = $("sessionList");
+      wrap.innerHTML = "";
+      if (!state.sessions.length) {
+        wrap.innerHTML = '<div class="hint">还没有会话。</div>';
+        updateMobileShell();
+        return;
+      }
+      for (const session of state.sessions) {
+        const item = document.createElement("div");
+        item.className = [
+          "session-item",
+          state.session && state.session.id === session.id ? "active" : "",
+          isSessionRunning(session.id) ? "running" : ""
+        ].filter(Boolean).join(" ");
+        item.innerHTML = `
+          <button type="button" class="session-main">
+            <div class="session-title">${escapeHtml(session.title || "未命名会话")}</div>
+            <div class="session-meta">${session.count || 0} 条 · ${escapeHtml(formatTime(session.updatedAt))}</div>
+          </button>
+          <button type="button" class="session-menu-btn" aria-label="会话操作" aria-haspopup="menu" aria-expanded="false">⋯</button>
+          <div class="session-menu" role="menu">
+            <button type="button" data-action="rename" role="menuitem">重命名</button>
+            <button type="button" class="danger" data-action="delete" role="menuitem">删除</button>
+          </div>
+        `;
+        item.querySelector(".session-main").onclick = async () => {
+          await openSession(session.id);
+          setSessionDrawer(false);
+        };
+        item.querySelector(".session-menu-btn").onclick = (event) => {
+          event.stopPropagation();
+          toggleSessionMenu(item);
+        };
+        item.querySelector('[data-action="rename"]').onclick = async (event) => {
+          event.stopPropagation();
+          closeSessionMenus();
+          await renameSession(session.id);
+        };
+        item.querySelector('[data-action="delete"]').onclick = async (event) => {
+          event.stopPropagation();
+          closeSessionMenus();
+          await deleteSession(session.id);
+        };
+        wrap.appendChild(item);
+      }
+      updateMobileShell();
+    }
+
+    function messageRole(role) {
+      if (role === "user") return "你";
+      if (role === "assistant") return "模型";
+      return "系统";
+    }
+
+    function renderMessages(options = {}) {
+      const wrap = $("messages");
+      const snapshot = options.preserveScroll ? (options.scrollSnapshot || getMessagesScrollSnapshot()) : null;
+      wrap.innerHTML = "";
+      const messages = state.session && Array.isArray(state.session.messages) ? state.session.messages : [];
+      if (!messages.length) {
+        wrap.innerHTML = '<div class="empty">当前会话为空。文字模式会使用流式输出；图片模式会把生成结果保存到当前文件夹的 data/images/。</div>';
+      }
+      for (const msg of messages) appendMessage(msg, false);
+      const job = getSessionJob(state.session && state.session.id);
+      if (job) {
+        const empty = wrap.querySelector(".empty");
+        if (empty) empty.remove();
+        for (const temp of job.tempMessages) {
+          const content = temp.jobAssistant ? (job.assistantContent || temp.content || "") : temp.content;
+          const node = appendMessage({ ...temp, content }, false);
+          if (temp.jobAssistant) {
+            job.bubble = node.querySelector(".bubble");
+            if (job.bubble) setBubbleMarkdown(job.bubble, content);
+          }
+        }
+      }
+      if (snapshot) restoreMessagesScroll(snapshot);
+      else if (options.scrollToBottom !== false) scrollMessagesToBottom();
+      else updateMessagesScrollState();
+    }
+
+    function appendMessage(msg, scroll = true) {
+      const wrap = $("messages");
+      const shouldFollow = scroll && shouldFollowMessages();
+      const empty = wrap.querySelector(".empty");
+      if (empty) empty.remove();
+      const item = document.createElement("article");
+      item.className = `msg ${msg.role || "assistant"}`;
+      item.dataset.messageId = msg.id || "";
+      const content = renderMarkdown(msg.content || "");
+      const images = [
+        ...(Array.isArray(msg.images) ? msg.images : []),
+        ...(Array.isArray(msg.uploads) ? msg.uploads : [])
+      ];
+      const imageUrls = images.map((img) => versionedUrl(img.url, img.createdAt || img.id || img.file));
+      const sources = Array.isArray(msg.sources) ? msg.sources : [];
+      const textContent = String(msg.content || "");
+      item.innerHTML = `
+        <div class="role">${messageRole(msg.role)} · ${escapeHtml(formatTime(msg.createdAt))}</div>
+        ${content ? `<div class="message-body">
+          <div class="bubble">${content}</div>
+          <button type="button" class="copy-message-btn" aria-label="复制文本">复制</button>
+        </div>` : ""}
+        ${sources.length ? `<div class="sources">
+          ${sources.map((source, index) => `
+            <a href="${escapeHtml(source.url)}" target="_blank" rel="noreferrer">${index + 1}. ${escapeHtml(source.title || source.url)}</a>
+          `).join("")}
+        </div>` : ""}
+        ${images.length ? `<div class="image-grid">${images.map((img, index) => `
+          <div class="image-card">
+            <img class="open-board-img" src="${escapeHtml(imageUrls[index])}" alt="${escapeHtml(img.prompt || "generated image")}">
+            <div class="image-actions">
+              <span class="image-file" title="${escapeHtml(img.file || "图片")}">${escapeHtml(img.file || "图片")}</span>
+              <div class="image-action-buttons">
+                <button type="button" class="image-action-btn use-reference-btn" title="继续编辑" aria-label="继续编辑">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 20h9"></path>
+                    <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path>
+                  </svg>
+                </button>
+                <a class="image-action-btn" href="${escapeHtml(imageUrls[index])}" download title="下载" aria-label="下载">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 3v12"></path>
+                    <path d="m7 10 5 5 5-5"></path>
+                    <path d="M5 21h14"></path>
+                  </svg>
+                </a>
+              </div>
+            </div>
+          </div>
+        `).join("")}</div>` : ""}
+      `;
+      const copyButton = item.querySelector(".copy-message-btn");
+      if (copyButton) {
+        copyButton.dataset.copyText = cleanMarkdownForCopy(textContent);
+        copyButton.onclick = async () => {
+          const text = copyButton.dataset.copyText || (item.querySelector(".bubble") ? item.querySelector(".bubble").innerText : "");
+          await copyPlainText(text);
+          const label = copyButton.textContent;
+          copyButton.textContent = "已复制";
+          window.setTimeout(() => { copyButton.textContent = label || "复制"; }, 1200);
+        };
+      }
+      attachCodeCopyButtons(item);
+      item.querySelectorAll(".use-reference-btn").forEach((button, index) => {
+        button.onclick = () => setReferenceImage(images[index]);
+      });
+      item.querySelectorAll(".open-board-img").forEach((imageNode, index) => {
+        imageNode.onclick = () => openBoard(images[index]);
+      });
+      wrap.appendChild(item);
+      if (scroll) followMessagesIfNeeded(shouldFollow);
+      return item;
+    }
+
+    function appendStreamingAssistant() {
+      const message = {
+        id: `tmp_${Date.now()}`,
+        role: "assistant",
+        content: "",
+        createdAt: new Date().toISOString()
+      };
+      const node = appendMessage(message);
+      let bubble = node.querySelector(".bubble");
+      if (!bubble) {
+        const body = document.createElement("div");
+        body.className = "message-body";
+        bubble = document.createElement("div");
+        bubble.className = "bubble";
+        const copyButton = document.createElement("button");
+        copyButton.type = "button";
+        copyButton.className = "copy-message-btn";
+        copyButton.setAttribute("aria-label", "复制文本");
+        copyButton.textContent = "复制";
+        copyButton.onclick = async () => {
+          await copyPlainText(copyButton.dataset.copyText || bubble.innerText || "");
+          copyButton.textContent = "已复制";
+          window.setTimeout(() => { copyButton.textContent = "复制"; }, 1200);
+        };
+        body.appendChild(bubble);
+        body.appendChild(copyButton);
+        node.appendChild(body);
+      }
+      return { node, bubble };
+    }
+
+    function renderUploadPreview() {
+      const wrap = $("uploadPreview");
+      wrap.innerHTML = "";
+      const summary = $("uploadSummary");
+      if (summary) summary.textContent = state.pendingUploads.length ? `已选 ${state.pendingUploads.length}/${MAX_IMAGES} 张` : "未选择图片";
+      for (const [index, image] of state.pendingUploads.entries()) {
+        const item = document.createElement("div");
+        item.className = "upload-thumb";
+        item.innerHTML = `
+          <img src="${escapeHtml(image.dataUrl)}" alt="${escapeHtml(image.name || "upload")}">
+          <button type="button" data-index="${index}">移除</button>
+        `;
+        item.querySelector("button").onclick = () => {
+          state.pendingUploads.splice(index, 1);
+          renderUploadPreview();
+          saveCurrentDraft();
+        };
+        wrap.appendChild(item);
+      }
+      $("clearImagesBtn").disabled = state.pendingUploads.length === 0;
+    }
+
+    function setReferenceImage(image) {
+      if (!image || !image.file || !image.url) {
+        setStatus("这张图片不能作为参考图");
+        return;
+      }
+      if (state.referenceImages.length >= MAX_IMAGES) {
+        setStatus(`参考图最多 ${MAX_IMAGES} 张`);
+        return;
+      }
+      state.referenceImages.push({
+        file: image.file,
+        url: image.url,
+        mime: image.mime || "image/png",
+        prompt: image.prompt || image.name || "",
+        responseId: image.responseId || "",
+        imageCallId: image.imageCallId || "",
+        id: image.id || "",
+        createdAt: image.createdAt || ""
+      });
+      renderReferenceImage();
+      switchMode("image");
+      saveCurrentDraft();
+      setStatus(`已加入参考图（${state.referenceImages.length}/${MAX_IMAGES}）`);
+    }
+
+    function setUploadedReferenceImage(image) {
+      if (!image || !image.dataUrl) {
+        setStatus("参考图上传失败");
+        return;
+      }
+      if (state.referenceImages.length >= MAX_IMAGES) {
+        setStatus(`参考图最多 ${MAX_IMAGES} 张`);
+        return;
+      }
+      state.referenceImages.push({
+        dataUrl: image.dataUrl,
+        url: image.dataUrl,
+        mime: image.mime || "image/jpeg",
+        name: image.name || "reference.jpg",
+        prompt: image.name || ""
+      });
+      renderReferenceImage();
+      switchMode("image");
+      saveCurrentDraft();
+      setStatus(`已上传参考图（${state.referenceImages.length}/${MAX_IMAGES}）`);
+    }
+
+    function clearReferenceImage() {
+      state.referenceImages = [];
+      renderReferenceImage();
+      saveCurrentDraft();
+    }
+
+    function renderReferenceImage() {
+      const strip = $("referenceStrip");
+      const list = $("referencePreviewList");
+      const images = state.referenceImages || [];
+      list.innerHTML = "";
+      strip.classList.toggle("active", state.mode === "image");
+      if (!images.length) {
+        $("referenceName").textContent = "未选择参考图";
+        $("clearReferenceBtn").disabled = true;
+        return;
+      }
+      images.forEach((image, index) => {
+        const item = document.createElement("div");
+        item.className = "reference-thumb";
+        item.innerHTML = `
+          <img src="${escapeHtml(versionedUrl(image.url, image.createdAt || image.id || image.file || image.name || index))}" alt="${escapeHtml(image.name || image.file || "参考图")}">
+          <button type="button" data-index="${index}">移除</button>
+        `;
+        item.querySelector("button").onclick = () => {
+          state.referenceImages.splice(index, 1);
+          renderReferenceImage();
+          saveCurrentDraft();
+        };
+        list.appendChild(item);
+      });
+      $("referenceName").textContent = `已选择 ${images.length}/${MAX_IMAGES} 张参考图`;
+      $("clearReferenceBtn").disabled = false;
+    }
+
+    function readFileAsDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ""));
+        reader.onerror = () => reject(reader.error || new Error("图片读取失败"));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function loadImage(dataUrl) {
+      return new Promise((resolve, reject) => {
+        const image = new Image();
+        image.onload = () => resolve(image);
+        image.onerror = () => reject(new Error("图片解码失败"));
+        image.src = dataUrl;
+      });
+    }
+
+    async function prepareImageFile(file) {
+      if (!file || !file.type.startsWith("image/")) throw new Error("只能上传图片文件");
+      const original = await readFileAsDataUrl(file);
+      const image = await loadImage(original);
+      const maxSide = 1568;
+      const scale = Math.min(1, maxSide / Math.max(image.width, image.height));
+      const width = Math.max(1, Math.round(image.width * scale));
+      const height = Math.max(1, Math.round(image.height * scale));
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(image, 0, 0, width, height);
+      const dataUrl = canvas.toDataURL("image/jpeg", 0.86);
+      return {
+        name: file.name,
+        mime: "image/jpeg",
+        dataUrl
+      };
+    }
+
+    async function addUploadFiles(files) {
+      const sessionId = activeSessionId();
+      const list = Array.from(files || []).slice(0, MAX_IMAGES - state.pendingUploads.length);
+      if (!list.length) return;
+      setStatus("正在处理上传图片...");
+      try {
+        const added = [];
+        for (const file of list) {
+          added.push(await prepareImageFile(file));
+        }
+        if (sessionId && activeSessionId() !== sessionId) {
+          const draft = ensureDraft(sessionId);
+          const available = Math.max(0, MAX_IMAGES - draft.pendingUploads.length);
+          draft.pendingUploads.push(...copyDraftImages(added.slice(0, available)));
+          return;
+        }
+        state.pendingUploads.push(...added);
+        renderUploadPreview();
+        saveCurrentDraft();
+        setStatus(`已添加 ${state.pendingUploads.length} 张图片`);
+      } catch (err) {
+        if (!sessionId || activeSessionId() === sessionId) setStatus(`图片处理失败：${err.message}`);
+      }
+    }
+
+    function setBoardTool(tool) {
+      if (!state.board) return;
+      state.board.tool = tool;
+      $("boardPenBtn").classList.toggle("active", tool === "pen");
+      $("boardEraserBtn").classList.toggle("active", tool === "eraser");
+    }
+
+    function boardPoint(event) {
+      const canvas = $("boardCanvas");
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: (event.clientX - rect.left) * (canvas.width / rect.width),
+        y: (event.clientY - rect.top) * (canvas.height / rect.height)
+      };
+    }
+
+    function renderBoard() {
+      const board = state.board;
+      if (!board) return;
+      board.ctx.clearRect(0, 0, board.canvas.width, board.canvas.height);
+      board.ctx.drawImage(board.baseImage, 0, 0, board.canvas.width, board.canvas.height);
+      board.ctx.drawImage(board.overlayCanvas, 0, 0);
+    }
+
+    function pushBoardUndo() {
+      const board = state.board;
+      if (!board) return;
+      board.undo.push(board.overlayCtx.getImageData(0, 0, board.overlayCanvas.width, board.overlayCanvas.height));
+      if (board.undo.length > 20) board.undo.shift();
+    }
+
+    function drawBoardLine(from, to) {
+      const board = state.board;
+      if (!board) return;
+      const ctx = board.overlayCtx;
+      ctx.save();
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.lineWidth = Number($("boardSize").value || 14);
+      if (board.tool === "eraser") {
+        ctx.globalCompositeOperation = "destination-out";
+        ctx.strokeStyle = "rgba(0,0,0,1)";
+      } else {
+        ctx.globalCompositeOperation = "source-over";
+        ctx.strokeStyle = $("boardColor").value || "#ef4444";
+      }
+      ctx.beginPath();
+      ctx.moveTo(from.x, from.y);
+      ctx.lineTo(to.x, to.y);
+      ctx.stroke();
+      ctx.restore();
+      renderBoard();
+    }
+
+    function openBoard(image) {
+      if (!image || (!image.url && !image.dataUrl)) return;
+      const modal = $("boardModal");
+      const canvas = $("boardCanvas");
+      const ctx = canvas.getContext("2d");
+      const baseImage = new Image();
+      baseImage.onload = () => {
+        canvas.width = baseImage.naturalWidth || baseImage.width || 1024;
+        canvas.height = baseImage.naturalHeight || baseImage.height || 1024;
+        const overlayCanvas = document.createElement("canvas");
+        overlayCanvas.width = canvas.width;
+        overlayCanvas.height = canvas.height;
+        state.board = {
+          canvas,
+          ctx,
+          baseImage,
+          overlayCanvas,
+          overlayCtx: overlayCanvas.getContext("2d"),
+          tool: "pen",
+          drawing: false,
+          lastPoint: null,
+          undo: [],
+          image
+        };
+        $("boardTitle").textContent = image.file || image.name || "画板";
+        setBoardTool("pen");
+        renderBoard();
+        modal.classList.add("active");
+        modal.setAttribute("aria-hidden", "false");
+      };
+      baseImage.onerror = () => setStatus("图片加载失败，不能打开画板");
+      baseImage.src = versionedUrl(image.url || image.dataUrl, image.createdAt || image.id || image.file || image.name);
+    }
+
+    function closeBoard() {
+      $("boardModal").classList.remove("active");
+      $("boardModal").setAttribute("aria-hidden", "true");
+      state.board = null;
+    }
+
+    function undoBoard() {
+      const board = state.board;
+      if (!board || !board.undo.length) return;
+      const snapshot = board.undo.pop();
+      board.overlayCtx.putImageData(snapshot, 0, 0);
+      renderBoard();
+    }
+
+    function clearBoard() {
+      const board = state.board;
+      if (!board) return;
+      pushBoardUndo();
+      board.overlayCtx.clearRect(0, 0, board.overlayCanvas.width, board.overlayCanvas.height);
+      renderBoard();
+    }
+
+    function useBoardAsReference() {
+      const board = state.board;
+      if (!board) return;
+      const dataUrl = board.canvas.toDataURL("image/png");
+      setUploadedReferenceImage({
+        dataUrl,
+        mime: "image/png",
+        name: "board-reference.png"
+      });
+      closeBoard();
+      $("promptInput").focus();
+    }
+
+    async function addReferenceFiles(files) {
+      const sessionId = activeSessionId();
+      const list = Array.from(files || []).slice(0, MAX_IMAGES - state.referenceImages.length);
+      if (!list.length) {
+        setStatus(`参考图最多 ${MAX_IMAGES} 张`);
+        return;
+      }
+      setStatus("正在处理参考图...");
+      try {
+        const added = [];
+        for (const file of list) {
+          const image = await prepareImageFile(file);
+          added.push({
+            dataUrl: image.dataUrl,
+            url: image.dataUrl,
+            mime: image.mime || "image/jpeg",
+            name: image.name || "reference.jpg",
+            prompt: image.name || ""
+          });
+        }
+        if (sessionId && activeSessionId() !== sessionId) {
+          const draft = ensureDraft(sessionId);
+          const available = Math.max(0, MAX_IMAGES - draft.referenceImages.length);
+          draft.referenceImages.push(...copyDraftImages(added.slice(0, available)));
+          draft.mode = "image";
+          return;
+        }
+        state.referenceImages.push(...added);
+        renderReferenceImage();
+        switchMode("image");
+        saveCurrentDraft();
+        setStatus(`已选择 ${state.referenceImages.length}/${MAX_IMAGES} 张参考图`);
+      } catch (err) {
+        if (!sessionId || activeSessionId() === sessionId) setStatus(`参考图处理失败：${err.message}`);
+      }
+    }
+
+    function fillSettings() {
+      const s = state.settings;
+      $("imageSize").value = normalizeImageSizeValue(s.imageSize || "1024x1024");
+      $("imageQuality").value = normalizeImageQualityValue(s.imageQuality || "auto");
+      $("modelBadge").textContent = "文字模式";
+    }
+
+    function collectSettings() {
+      return { ...(state.settings || {}) };
+    }
+
+    async function saveSessionMeta() {
+      if (!state.session) return;
+      const result = await api(`/api/sessions/${state.session.id}`, {
+        method: "POST",
+        body: JSON.stringify({
+          title: state.session.title || "未命名会话",
+          systemPrompt: state.session.systemPrompt || ""
+        })
+      });
+      state.session = result.session;
+      await loadSessions(false);
+    }
+
+    async function renameSession(id) {
+      const session = state.sessions.find((item) => item.id === id) || (state.session && state.session.id === id ? state.session : null);
+      const currentTitle = session && session.title ? session.title : "未命名会话";
+      const nextTitle = prompt("重命名会话", currentTitle);
+      if (nextTitle === null) return;
+      const title = nextTitle.trim() || "未命名会话";
+      if (title === currentTitle) return;
+      const result = await api(`/api/sessions/${id}`, {
+        method: "POST",
+        body: JSON.stringify({ title })
+      });
+      if (state.session && state.session.id === id) {
+        state.session = result.session;
+      }
+      await loadSessions(false);
+      updateMobileShell();
+      setStatus("会话已重命名");
+    }
+
+    async function loadSettings() {
+      state.settings = await api("/api/settings");
+      fillSettings();
+    }
+
+    async function loadSessions(openFirst = true) {
+      const result = await api("/api/sessions");
+      state.sessions = result.sessions || [];
+      renderSessions();
+      if (openFirst && !state.session && state.sessions[0]) await openSession(state.sessions[0].id);
+    }
+
+    async function newSession() {
+      saveCurrentDraft();
+      const result = await api("/api/sessions", {
+        method: "POST",
+        body: JSON.stringify({ title: "新会话" })
+      });
+      state.session = result.session;
+      await loadSessions(false);
+      renderMessages();
+      restoreDraft(state.session.id);
+      updateMobileShell();
+      setSessionDrawer(false);
+      setStatus("已新建会话");
+    }
+
+    async function openSession(id, options = {}) {
+      saveCurrentDraft();
+      const result = await api(`/api/sessions/${id}`);
+      state.session = result.session;
+      renderSessions();
+      renderMessages({
+        preserveScroll: Boolean(options.preserveScroll),
+        scrollSnapshot: options.scrollSnapshot,
+        scrollToBottom: options.scrollToBottom
+      });
+      restoreDraft(id);
+      updateMobileShell();
+      updateRunControls();
+      if (!getSessionJob(id)) setStatus("就绪");
+    }
+
+    async function deleteSession(id = state.session && state.session.id) {
+      if (!id) return;
+      const session = state.sessions.find((item) => item.id === id) || (state.session && state.session.id === id ? state.session : null);
+      const title = session && session.title ? session.title : "当前会话";
+      if (!confirm(`删除会话“${title}”？图片文件会保留在 data/images/ 和 data/uploads/。`)) return;
+      const wasCurrent = state.session && state.session.id === id;
+      const job = getSessionJob(id);
+      if (job && job.aborter) job.aborter.abort();
+      delete state.jobs[id];
+      delete state.drafts[id];
+      await api(`/api/sessions/${id}`, { method: "DELETE" });
+      if (wasCurrent) state.session = null;
+      await loadSessions(false);
+      if (wasCurrent) {
+        if (state.sessions[0]) await openSession(state.sessions[0].id);
+        else await newSession();
+      } else {
+        renderSessions();
+      }
+      updateMobileShell();
+      setStatus("会话已删除");
+    }
+
+    function setRunning(value) {
+      state.running = value;
+      updateRunControls();
+    }
+
+    function sendCurrent() {
+      if (isSessionRunning()) {
+        setStatus("当前会话正在运行，请切换到其他会话继续并行处理");
+        return;
+      }
+      if (state.mode === "image") return sendImage();
+      return state.webSearch ? sendSearch() : sendChat();
+    }
+
+    async function sendSearch() {
+      const text = $("promptInput").value.trim();
+      if (!text || isSessionRunning()) return;
+      if (state.pendingUploads.length) {
+        setStatus("联网模式暂不处理图片，已切换为普通文字模式");
+        return sendChat();
+      }
+      if (!state.session) await newSession();
+      await saveSessionMeta();
+      const sessionId = state.session.id;
+      const systemPrompt = state.session.systemPrompt || "";
+      const settings = collectSettings();
+      $("promptInput").value = "";
+      saveCurrentDraft();
+      const userTemp = {
+        id: `tmp_user_${Date.now()}`,
+        role: "user",
+        content: text,
+        createdAt: new Date().toISOString()
+      };
+      const assistantTemp = {
+        id: `tmp_search_${Date.now()}`,
+        role: "assistant",
+        content: "正在联网搜索...",
+        jobAssistant: true,
+        createdAt: new Date().toISOString()
+      };
+      appendMessage(userTemp);
+      const pending = appendMessage(assistantTemp);
+      setStatus("正在联网搜索...");
+      const aborter = new AbortController();
+      const job = startSessionJob(sessionId, {
+        type: "search",
+        aborter,
+        tempMessages: [userTemp, assistantTemp],
+        assistantContent: assistantTemp.content,
+        bubble: pending.querySelector(".bubble")
+      });
+      let finalStatus = "";
+      try {
+        const result = await api("/api/responses/search", {
+          method: "POST",
+          signal: aborter.signal,
+          body: JSON.stringify({
+            sessionId,
+            userText: text,
+            systemPrompt,
+            settings
+          })
+        });
+        job.assistantContent = result.message && result.message.content ? result.message.content : "没有收到联网搜索结果。";
+        setStreamingBubbleMarkdown(job.bubble, job.assistantContent, sessionId);
+        finalStatus = "联网搜索完成，已保存到当前文件夹";
+        if (activeSessionId() === sessionId) setStatus(finalStatus);
+      } catch (err) {
+        if (err.name === "AbortError") {
+          job.assistantContent = "已停止";
+          finalStatus = "已停止";
+          if (activeSessionId() === sessionId) setStatus(finalStatus);
+        }
+        else {
+          job.assistantContent = `[错误] ${err.message}`;
+          finalStatus = `错误：${err.message}`;
+          if (activeSessionId() === sessionId) setStatus(finalStatus);
+        }
+        setStreamingBubbleMarkdown(job.bubble, job.assistantContent, sessionId);
+      } finally {
+        setComposerExpanded(false);
+        finishSessionJob(sessionId);
+        await refreshAfterJob(sessionId);
+        if (activeSessionId() === sessionId && finalStatus) setStatus(finalStatus);
+      }
+    }
+
+    async function sendChat() {
+      const text = $("promptInput").value.trim();
+      if ((!text && !state.pendingUploads.length) || isSessionRunning()) return;
+      if (!state.session) await newSession();
+      await saveSessionMeta();
+      const sessionId = state.session.id;
+      const systemPrompt = state.session.systemPrompt || "";
+      const settings = collectSettings();
+      $("promptInput").value = "";
+      const outgoingUploads = state.pendingUploads.slice();
+      state.pendingUploads = [];
+      renderUploadPreview();
+      saveCurrentDraft();
+      appendMessage({
+        role: "user",
+        content: text || "请识别并处理这张图片。",
+        images: outgoingUploads,
+        createdAt: new Date().toISOString()
+      });
+      const streamNode = appendStreamingAssistant();
+      setStatus("正在流式输出...");
+
+      const aborter = new AbortController();
+      let assistantText = "";
+      const assistantTemp = {
+        id: `draft_chat_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+        role: "assistant",
+        content: "",
+        jobAssistant: true,
+        createdAt: new Date().toISOString()
+      };
+      const job = startSessionJob(sessionId, {
+        type: "chat",
+        aborter,
+        tempMessages: [assistantTemp],
+        assistantContent: "",
+        bubble: streamNode.bubble
+      });
+      let finalStatus = "";
+      let sawDone = false;
+      let skipRefresh = false;
+      try {
+        const res = await fetch("/api/chat/stream", {
+          method: "POST",
+          cache: "no-store",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            sessionId,
+            userText: text,
+            images: outgoingUploads,
+            systemPrompt,
+            draftAssistantId: assistantTemp.id,
+            settings
+          }),
+          signal: aborter.signal
+        });
+        if (!res.ok || !res.body) throw new Error(await res.text());
+
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const events = buffer.split(/\n\n/);
+          buffer = events.pop() || "";
+          for (const event of events) {
+            const line = event.split(/\r?\n/).find((row) => row.startsWith("data:"));
+            if (!line) continue;
+            const data = JSON.parse(line.slice(5).trim());
+            if (data.type === "delta") {
+              assistantText += data.content;
+              job.assistantContent = assistantText;
+              assistantTemp.content = assistantText;
+              setStreamingBubbleMarkdown(job.bubble, assistantText, sessionId);
+              persistAssistantDraft(sessionId, assistantTemp.id, assistantText);
+            } else if (data.type === "replace") {
+              assistantText = data.content || "";
+              job.assistantContent = assistantText;
+              assistantTemp.content = assistantText;
+              setStreamingBubbleMarkdown(job.bubble, assistantText, sessionId);
+              persistAssistantDraft(sessionId, assistantTemp.id, assistantText, { force: true });
+            } else if (data.type === "error") {
+              throw new Error(data.error);
+            } else if (data.type === "done") {
+              sawDone = true;
+              job.doneMessage = data.message || null;
+            }
+          }
+        }
+        if (!sawDone && assistantText.trim()) {
+          try {
+            await persistAssistantDraft(sessionId, assistantTemp.id, assistantText, { force: true });
+            job.doneMessage = await recoverStreamedAssistant(sessionId, assistantText);
+            finalStatus = "完成，已恢复保存";
+          } catch (recoverErr) {
+            finalStatus = `完成，但保存失败：${recoverErr.message}`;
+            if (activeSessionId() === sessionId && state.session) {
+              state.session.messages.push({
+                id: `local_recovered_${Date.now()}`,
+                role: "assistant",
+                content: assistantText,
+                recovered: true,
+                createdAt: new Date().toISOString()
+              });
+              skipRefresh = true;
+            }
+          }
+        } else {
+          finalStatus = "完成，已保存到当前文件夹";
+        }
+        if (activeSessionId() === sessionId) setStatus(finalStatus);
+      } catch (err) {
+        if (err.name === "AbortError") {
+          finalStatus = "已停止";
+          if (activeSessionId() === sessionId) setStatus(finalStatus);
+        }
+        else {
+          const savedText = assistantText.trim();
+          if (savedText) {
+            try {
+              await persistAssistantDraft(sessionId, assistantTemp.id, savedText, { force: true });
+              job.doneMessage = await recoverStreamedAssistant(sessionId, savedText);
+              job.assistantContent = savedText;
+              assistantTemp.content = savedText;
+              setStreamingBubbleMarkdown(job.bubble, savedText, sessionId);
+              finalStatus = `已保存已输出内容；结束错误：${err.message}`;
+            } catch (recoverErr) {
+              job.assistantContent = `${assistantText}\n\n[错误] ${err.message}`;
+              assistantTemp.content = job.assistantContent;
+              setStreamingBubbleMarkdown(job.bubble, job.assistantContent, sessionId);
+              finalStatus = `错误：${err.message}`;
+            }
+          } else {
+            job.assistantContent = `${assistantText}\n\n[错误] ${err.message}`;
+            assistantTemp.content = job.assistantContent;
+            setStreamingBubbleMarkdown(job.bubble, job.assistantContent, sessionId);
+            finalStatus = `错误：${err.message}`;
+          }
+          if (activeSessionId() === sessionId) setStatus(finalStatus);
+        }
+      } finally {
+        setComposerExpanded(false);
+        finishSessionJob(sessionId);
+        if (skipRefresh && activeSessionId() === sessionId) {
+          renderMessages({ preserveScroll: true });
+          await loadSessions(false);
+        } else {
+          await refreshAfterJob(sessionId);
+        }
+        if (activeSessionId() === sessionId && finalStatus) setStatus(finalStatus);
+      }
+    }
+
+    async function sendImage() {
+      const prompt = $("promptInput").value.trim();
+      if (!prompt || isSessionRunning()) return;
+      if (!state.session) await newSession();
+      await saveSessionMeta();
+      const sessionId = state.session.id;
+      const settings = collectSettings();
+      const referenceImages = state.referenceImages.slice();
+      const requestOptions = {
+        n: Number($("imageCount").value),
+        size: normalizeImageSizeValue($("imageSize").value),
+        quality: normalizeImageQualityValue($("imageQuality").value),
+        responseFormat: (state.settings && state.settings.imageResponseFormat) || "auto"
+      };
+      $("promptInput").value = "";
+      saveCurrentDraft();
+      const userTemp = {
+        id: `tmp_image_user_${Date.now()}`,
+        role: "user",
+        content: prompt,
+        createdAt: new Date().toISOString()
+      };
+      const assistantTemp = {
+        id: `tmp_image_${Date.now()}`,
+        role: "assistant",
+        content: "正在生成图片...",
+        jobAssistant: true,
+        createdAt: new Date().toISOString()
+      };
+      appendMessage(userTemp);
+      const pending = appendMessage(assistantTemp);
+      setStatus("正在生成图片...");
+      const aborter = new AbortController();
+      const job = startSessionJob(sessionId, {
+        type: "image",
+        aborter,
+        tempMessages: [userTemp, assistantTemp],
+        assistantContent: assistantTemp.content,
+        bubble: pending.querySelector(".bubble")
+      });
+      let finalStatus = "";
+      try {
+        const res = await fetch("/api/responses/images/stream", {
+          method: "POST",
+          cache: "no-store",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            sessionId,
+            prompt,
+            n: requestOptions.n,
+            size: requestOptions.size,
+            quality: requestOptions.quality,
+            responseFormat: requestOptions.responseFormat,
+            timeoutMs: 600000,
+            imageAttempts: 2,
+            referenceImages,
+            settings
+          }),
+          signal: aborter.signal
+        });
+        if (!res.ok || !res.body) throw new Error(await res.text());
+
+        let result = null;
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const events = buffer.split(/\n\n/);
+          buffer = events.pop() || "";
+          for (const event of events) {
+            const line = event.split(/\r?\n/).find((row) => row.startsWith("data:"));
+            if (!line) continue;
+            const data = JSON.parse(line.slice(5).trim());
+            if (data.type === "progress") {
+              job.assistantContent = imageProgressText(data);
+              assistantTemp.content = job.assistantContent;
+              setStreamingBubbleMarkdown(job.bubble, job.assistantContent, sessionId);
+              if (activeSessionId() === sessionId) {
+                setStatus(job.assistantContent.replace(/\.\.\.$/, ""));
+              }
+            } else if (data.type === "error") {
+              throw new Error(data.error);
+            } else if (data.type === "done") {
+              result = data;
+              if (data.message && data.message.content) {
+                job.assistantContent = data.message.content;
+                assistantTemp.content = job.assistantContent;
+                setStreamingBubbleMarkdown(job.bubble, job.assistantContent, sessionId);
+              }
+            }
+          }
+        }
+        if (!result) throw new Error("图片生成接口没有返回完成事件");
+
+        if (result.blocked) {
+          finalStatus = result.message && result.message.content ? result.message.content : "抱歉错误，无法回答";
+          if (activeSessionId() === sessionId) setStatus(finalStatus);
+        } else if (result.images && result.images[0]) {
+          const latestReference = [result.images[0]];
+          const draft = ensureDraft(sessionId);
+          draft.referenceImages = copyDraftImages(latestReference);
+          draft.mode = "image";
+          if (activeSessionId() === sessionId) {
+            state.referenceImages = copyDraftImages(latestReference);
+            renderReferenceImage();
+            saveCurrentDraft();
+          }
+          finalStatus = `完成，${result.images.length} 张图片已保存；下一次会继续基于最新图片编辑`;
+          if (activeSessionId() === sessionId) setStatus(finalStatus);
+        } else {
+          finalStatus = result.message && result.message.content ? result.message.content : `完成，${(result.images || []).length} 张图片已保存`;
+          if (activeSessionId() === sessionId) setStatus(finalStatus);
+        }
+      } catch (err) {
+        const stopped = err.name === "AbortError" || err.message === "已停止";
+        job.assistantContent = stopped ? "已停止" : `[错误] ${err.message}`;
+        setStreamingBubbleMarkdown(job.bubble, job.assistantContent, sessionId);
+        finalStatus = stopped ? "已停止" : `错误：${err.message}`;
+        if (activeSessionId() === sessionId) setStatus(finalStatus);
+      } finally {
+        setComposerExpanded(false);
+        finishSessionJob(sessionId);
+        await refreshAfterJob(sessionId);
+        if (activeSessionId() === sessionId && finalStatus) setStatus(finalStatus);
+      }
+    }
+
+    function switchMode(mode, options = {}) {
+      state.mode = mode;
+      $("composer").classList.toggle("mode-chat", mode === "chat");
+      $("composer").classList.toggle("mode-image", mode === "image");
+      $("chatModeBtn").classList.toggle("active", mode === "chat");
+      $("imageModeBtn").classList.toggle("active", mode === "image");
+      $("imageOptions").style.display = mode === "image" ? "flex" : "none";
+      $("chatUploadStrip").classList.toggle("active", mode === "chat");
+      $("webSearchToggle").disabled = mode !== "chat";
+      renderReferenceImage();
+      $("modelBadge").textContent = mode === "image" ? "图片模式" : (state.webSearch ? "联网模式" : "文字模式");
+      $("promptInput").placeholder = mode === "image" ? "输入图片提示词，Ctrl+Enter 生成" : (state.webSearch ? "输入搜索问题，Ctrl+Enter 发送" : "输入消息，Ctrl+Enter 发送");
+      if (options.saveDraft !== false) saveCurrentDraft();
+    }
+
+    async function init() {
+      window.localAppVersion = APP_VERSION;
+      $("newSessionBtn").onclick = newSession;
+      $("mobileNewSessionBtn").onclick = newSession;
+      $("mobileSessionsBtn").onclick = () => setSessionDrawer(!document.body.classList.contains("session-drawer-open"));
+      $("closeSessionsBtn").onclick = () => setSessionDrawer(false);
+      $("sessionBackdrop").onclick = () => setSessionDrawer(false);
+      $("composerToggleBtn").onclick = () => setComposerExpanded(!state.composerExpanded);
+      document.addEventListener("click", () => closeSessionMenus());
+      document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && $("boardModal").classList.contains("active")) closeBoard();
+        if (event.key === "Escape") setSessionDrawer(false);
+        if (event.key === "Escape") closeSessionMenus();
+      });
+      $("chatModeBtn").onclick = () => switchMode("chat");
+      $("imageModeBtn").onclick = () => switchMode("image");
+      $("webSearchToggle").onchange = (event) => {
+        state.webSearch = event.target.checked;
+        if (state.mode === "chat") $("modelBadge").textContent = state.webSearch ? "联网模式" : "文字模式";
+        $("promptInput").placeholder = state.webSearch ? "输入搜索问题，Ctrl+Enter 发送" : "输入消息，Ctrl+Enter 发送";
+        saveCurrentDraft();
+      };
+      $("sendBtn").onclick = sendCurrent;
+      $("stopBtn").onclick = stopCurrentSessionJob;
+      $("jumpLatestBtn").onclick = scrollMessagesToBottom;
+      $("messages").addEventListener("scroll", updateMessagesScrollState, { passive: true });
+      $("clearImagesBtn").onclick = () => {
+        state.pendingUploads = [];
+        renderUploadPreview();
+        saveCurrentDraft();
+      };
+      $("clearReferenceBtn").onclick = clearReferenceImage;
+      $("boardCloseBtn").onclick = closeBoard;
+      $("boardPenBtn").onclick = () => setBoardTool("pen");
+      $("boardEraserBtn").onclick = () => setBoardTool("eraser");
+      $("boardUndoBtn").onclick = undoBoard;
+      $("boardClearBtn").onclick = clearBoard;
+      $("boardUseBtn").onclick = useBoardAsReference;
+      $("boardCanvas").addEventListener("pointerdown", (event) => {
+        if (!state.board) return;
+        event.preventDefault();
+        $("boardCanvas").setPointerCapture(event.pointerId);
+        pushBoardUndo();
+        state.board.drawing = true;
+        state.board.lastPoint = boardPoint(event);
+        drawBoardLine(state.board.lastPoint, state.board.lastPoint);
+      });
+      $("boardCanvas").addEventListener("pointermove", (event) => {
+        if (!state.board || !state.board.drawing) return;
+        event.preventDefault();
+        const nextPoint = boardPoint(event);
+        drawBoardLine(state.board.lastPoint, nextPoint);
+        state.board.lastPoint = nextPoint;
+      });
+      const stopBoardDraw = (event) => {
+        if (!state.board) return;
+        state.board.drawing = false;
+        state.board.lastPoint = null;
+        try { $("boardCanvas").releasePointerCapture(event.pointerId); } catch {}
+      };
+      $("boardCanvas").addEventListener("pointerup", stopBoardDraw);
+      $("boardCanvas").addEventListener("pointercancel", stopBoardDraw);
+      $("referenceImageInput").onchange = async (event) => {
+        const files = Array.from(event.target.files || []);
+        event.target.value = "";
+        await addReferenceFiles(files);
+      };
+      $("chatImageInput").onchange = (event) => {
+        const files = Array.from(event.target.files || []);
+        event.target.value = "";
+        addUploadFiles(files);
+      };
+      $("promptInput").addEventListener("keydown", (event) => {
+        if (event.ctrlKey && event.key === "Enter") {
+          event.preventDefault();
+          sendCurrent();
+        }
+      });
+      $("promptInput").addEventListener("input", () => saveCurrentDraft());
+      await loadSettings();
+      await loadSessions(true);
+      if (!state.session) await newSession();
+      renderUploadPreview();
+      renderReferenceImage();
+    }
+
+    init().catch((err) => {
+      document.body.innerHTML = `<pre style="padding:20px;color:#b42318">${escapeHtml(err.stack || err.message)}</pre>`;
+    });
+  </script>
+</body>
+</html>
