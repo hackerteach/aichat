@@ -154,8 +154,14 @@ const DEFAULT_SETTINGS = {
   imageQuality: "auto",
   imageResponseFormat: "auto"
 };
+const FAST_MODE = "fast";
 const SUPPORTED_IMAGE_SIZES = new Set(["auto", "1024x1024", "1536x1024", "1024x1536"]);
 const SUPPORTED_IMAGE_QUALITIES = new Set(["auto", "low", "medium", "high"]);
+
+function enableFastMode(payload) {
+  if (payload && typeof payload === "object") payload.mode = FAST_MODE;
+  return payload;
+}
 
 function normalizeImageSizeValue(value) {
   const next = String(value || "").trim();
@@ -1151,6 +1157,7 @@ async function streamChat(req, res, body) {
     messages: apiMessages,
     stream: true
   };
+  enableFastMode(payload);
 
   const temperature = String(settings.temperature ?? "").trim();
   if (temperature !== "") payload.temperature = Number(temperature);
@@ -1400,6 +1407,7 @@ async function generateImages(body, signal = null) {
     n: Math.max(1, Math.min(4, Number(body.n || 1))),
     size: normalizeImageSizeValue(body.size || settings.imageSize)
   };
+  enableFastMode(payload);
 
   const quality = normalizeImageQualityValue(body.quality || settings.imageQuality);
   if (quality && quality !== "auto") payload.quality = quality;
@@ -1573,6 +1581,7 @@ async function searchWithResponses(body, signal = null) {
     tools: [{ type: "web_search" }],
     max_output_tokens: Math.max(200, Math.min(3000, Number(body.maxOutputTokens || 1200)))
   };
+  enableFastMode(payload);
   const instructions = responseInstructions(session);
   if (instructions) payload.instructions = instructions;
 
@@ -1660,13 +1669,14 @@ async function generateResponseImages(body, signal = null, progress = () => {}) 
     );
     const content = [{ type: "input_text", text: contextPrompt }];
     for (const dataUrl of referenceDataUrls) content.push({ type: "input_image", image_url: dataUrl });
-    const imageTool = { type: "image_generation", size, quality };
+    const imageTool = enableFastMode({ type: "image_generation", size, quality });
     const payload = {
       model: settings.chatModel || DEFAULT_SETTINGS.chatModel,
       input: referenceDataUrls.length ? [{ role: "user", content }] : contextPrompt,
       tools: [imageTool],
       max_output_tokens: 80
     };
+    enableFastMode(payload);
     const instructions = responseInstructions(session);
     if (instructions) payload.instructions = instructions;
 

@@ -246,22 +246,32 @@
       box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.08);
     }
 
-    .session-item.running .session-title::after {
+    .session-item.running .session-main {
+      padding-right: 76px;
+    }
+
+    .session-item.running .session-main::after {
       content: "进行中";
       display: inline-flex;
       align-items: center;
+      justify-content: center;
+      position: absolute;
+      top: 10px;
+      right: 8px;
       min-height: 18px;
-      margin-left: 8px;
       padding: 1px 6px;
       border-radius: 999px;
       background: #e0f2fe;
       color: #0369a1;
       font-size: 11px;
       font-weight: 650;
-      vertical-align: 1px;
+      line-height: 1.2;
+      white-space: nowrap;
+      pointer-events: none;
     }
 
     .session-main {
+      position: relative;
       min-height: 64px;
       border: 0;
       background: transparent;
@@ -918,6 +928,10 @@
       display: flex;
     }
 
+    .upload-strip #clearImagesBtn:disabled {
+      display: none;
+    }
+
     .upload-strip .file-button,
     .upload-strip button,
     .reference-strip .file-button,
@@ -957,7 +971,7 @@
 
     .reference-strip {
       display: none;
-      gap: 6px;
+      gap: 8px;
       align-items: center;
       flex-wrap: wrap;
       border: 1px solid var(--line);
@@ -968,6 +982,14 @@
 
     .reference-strip.active {
       display: flex;
+    }
+
+    .reference-strip #clearReferenceBtn:disabled {
+      display: none;
+    }
+
+    .reference-upload-card {
+      display: contents;
     }
 
     .reference-strip img {
@@ -984,6 +1006,11 @@
       flex-wrap: nowrap;
       overflow-x: auto;
       align-items: center;
+      min-width: 0;
+    }
+
+    .reference-preview-list:empty {
+      display: none;
     }
 
     .reference-thumb {
@@ -1381,6 +1408,312 @@
       #imageOptions {
         display: flex;
         flex-wrap: nowrap;
+      }
+
+      .composer.mode-chat,
+      .composer.mode-image {
+        min-height: 188px;
+        padding: 16px;
+        gap: 10px;
+        overflow: visible;
+      }
+
+      .composer.mode-chat .compose-tools,
+      .composer.mode-image .compose-tools {
+        position: absolute;
+        top: 14px;
+        right: 14px;
+        z-index: 4;
+        display: flex;
+        width: auto;
+        grid-template-columns: none;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .composer.mode-image .toggle {
+        display: none;
+      }
+
+      .composer.mode-chat .toggle {
+        min-height: 42px;
+        padding: 0 12px;
+        border-radius: 12px;
+        background: #eceef5;
+      }
+
+      .composer.mode-chat .mode-tabs,
+      .composer.mode-image .mode-tabs {
+        padding: 4px;
+        border: 0;
+        border-radius: 12px;
+        background: #eceef5;
+      }
+
+      .composer.mode-chat .mode-tabs button,
+      .composer.mode-image .mode-tabs button {
+        min-width: 70px;
+        min-height: 34px;
+        border-radius: 9px;
+      }
+
+      .composer.mode-chat .mode-tabs button.active,
+      .composer.mode-image .mode-tabs button.active {
+        background: #fff;
+        color: #111827;
+        box-shadow: 0 6px 16px rgba(17, 24, 39, 0.12);
+      }
+
+      .composer.mode-chat .compose-row,
+      .composer.mode-image .compose-row {
+        padding-top: 44px;
+        gap: 12px;
+      }
+
+      .composer.mode-chat #promptInput,
+      .composer.mode-image #promptInput {
+        min-height: 88px;
+        padding: 7px 12px 7px 0;
+        color: #1f2937;
+      }
+
+      .composer.mode-chat #promptInput::placeholder,
+      .composer.mode-image #promptInput::placeholder {
+        color: #b4bac4;
+      }
+
+      .composer.mode-chat .compose-actions,
+      .composer.mode-image .compose-actions {
+        align-self: end;
+      }
+
+      .composer.mode-chat #sendBtn,
+      .composer.mode-image #sendBtn {
+        background: #111827;
+        border-color: #111827;
+        box-shadow: 0 10px 22px rgba(17, 24, 39, 0.18);
+      }
+
+      .composer.mode-chat #sendBtn:hover,
+      .composer.mode-image #sendBtn:hover {
+        background: #1f2937;
+      }
+
+      .composer.mode-chat .upload-strip.active {
+        padding: 0;
+        border: 0;
+        background: transparent;
+        gap: 8px;
+        max-width: min(100%, 650px);
+      }
+
+      .composer.mode-chat .upload-strip .file-button,
+      .composer.mode-chat .upload-strip button {
+        height: 38px;
+        min-height: 38px;
+        padding: 7px 12px;
+        border-color: #e3e6ec;
+        border-radius: 12px;
+        background: #fff;
+        box-shadow: 0 2px 10px rgba(17, 24, 39, 0.05);
+      }
+
+      .composer.mode-chat .upload-strip .hint {
+        min-height: 38px;
+        display: inline-flex;
+        align-items: center;
+        padding: 0 12px;
+        border: 1px solid #e3e6ec;
+        border-radius: 12px;
+        background: #fff;
+        color: #66768a;
+        box-shadow: 0 2px 10px rgba(17, 24, 39, 0.05);
+      }
+
+      .composer.mode-chat .upload-strip .upload-help {
+        display: none;
+      }
+
+      .composer.mode-chat .upload-preview {
+        max-width: min(100%, 360px);
+      }
+
+      .composer.mode-image #imageOptions {
+        padding: 0;
+        border: 0;
+        background: transparent;
+        gap: 8px;
+        max-width: min(100%, 560px);
+      }
+
+      .composer.mode-image #imageOptions select {
+        min-width: 0;
+        flex: 0 0 auto;
+        width: auto;
+        height: 38px;
+        padding: 7px 32px 7px 12px;
+        border-color: #e3e6ec;
+        border-radius: 12px;
+        background-color: #fff;
+        box-shadow: 0 2px 10px rgba(17, 24, 39, 0.05);
+      }
+
+      .composer.mode-image #imageSize {
+        flex-basis: auto;
+      }
+
+      .composer.mode-chat .status,
+      .composer.mode-image .status {
+        display: none;
+      }
+
+      .composer.mode-image #referenceStrip.active {
+        position: absolute;
+        left: 18px;
+        top: -62px;
+        z-index: 5;
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+        width: max-content;
+        min-width: 0;
+        max-width: min(520px, calc(100% - 36px));
+        min-height: 0;
+        padding: 0;
+        overflow: visible;
+        border: 0;
+        background: transparent;
+        box-shadow: none;
+      }
+
+      .composer.mode-image #referenceStrip.active.has-reference {
+        max-width: min(640px, calc(100% - 36px));
+      }
+
+      .composer.mode-image #referenceStrip .reference-upload-card {
+        order: 2;
+        display: grid;
+        grid-template-columns: 1fr;
+        justify-items: center;
+        align-content: start;
+        width: max-content;
+        min-width: 104px;
+        max-width: 112px;
+        min-height: 104px;
+        padding: 11px 10px 10px;
+        border: 1px solid #eef1f5;
+        border-radius: 12px;
+        background: rgba(255, 255, 255, 0.98);
+        box-shadow: 0 16px 30px rgba(17, 24, 39, 0.11);
+        transform: rotate(-6deg);
+      }
+
+      .composer.mode-image #referenceStrip.has-reference .reference-upload-card {
+        transform: none;
+      }
+
+      .composer.mode-image #referenceStrip .file-button {
+        order: 1;
+        width: 34px;
+        min-width: 34px;
+        height: 34px;
+        min-height: 34px;
+        padding: 0;
+        border: 0;
+        border-radius: 10px;
+        background: transparent;
+        box-shadow: none;
+        color: #4b5563;
+        font-size: 0;
+      }
+
+      .composer.mode-image #referenceStrip .file-button::before {
+        content: "+";
+        font-size: 26px;
+        line-height: 1;
+      }
+
+      .composer.mode-image #referenceStrip .hint {
+        order: 2;
+        max-width: 94px;
+        color: #5f6673;
+        font-size: 13px;
+        font-weight: 650;
+        line-height: 1.25;
+        text-align: center;
+        white-space: normal;
+      }
+
+      .composer.mode-image #referenceStrip .reference-preview-list {
+        order: 1;
+        width: max-content;
+        max-width: min(420px, calc(100vw - 520px));
+        min-width: 0;
+        padding: 8px 0 0;
+        justify-content: flex-start;
+        overflow: visible;
+      }
+
+      .composer.mode-image #referenceStrip .reference-thumb {
+        position: relative;
+        width: 96px;
+        flex-basis: 96px;
+      }
+
+      .composer.mode-image #referenceStrip .reference-thumb img {
+        width: 96px;
+        height: 96px;
+        border-radius: 10px;
+        box-shadow: 0 12px 24px rgba(17, 24, 39, 0.12);
+      }
+
+      .composer.mode-image #referenceStrip .reference-thumb button {
+        min-height: 22px;
+        padding: 1px 4px;
+        border-radius: 7px;
+        font-size: 11px;
+      }
+
+      .composer.mode-image #referenceStrip .reference-thumb button {
+        position: absolute;
+        top: -7px;
+        right: -7px;
+        width: 22px;
+        min-width: 22px;
+        height: 22px;
+        min-height: 22px;
+        padding: 0;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.96);
+        color: #4b5563;
+        font-size: 0;
+        opacity: 0;
+        box-shadow: 0 6px 14px rgba(17, 24, 39, 0.16);
+      }
+
+      .composer.mode-image #referenceStrip .reference-thumb:hover button,
+      .composer.mode-image #referenceStrip .reference-thumb button:focus-visible {
+        opacity: 1;
+      }
+
+      .composer.mode-image #referenceStrip .reference-thumb button::after {
+        content: "×";
+        font-size: 14px;
+        line-height: 1;
+      }
+
+      .composer.mode-image #clearReferenceBtn:disabled {
+        display: none;
+      }
+
+      .composer.mode-image #clearReferenceBtn:not(:disabled) {
+        display: none;
+      }
+
+      .composer.mode-image #clearReferenceBtn:not(:disabled)::after {
+        content: "×";
+        font-size: 15px;
+        line-height: 1;
       }
     }
 
@@ -2252,7 +2585,7 @@
         <div class="toolbar" id="imageOptions" style="display:none">
           <select id="imageSize">
             <option value="auto">自动尺寸</option>
-            <option value="1024x1024">1K 方图</option>
+            <option value="1024x1024">1:1 1K</option>
             <option value="1536x1024">横图 1536×1024</option>
             <option value="1024x1536">竖图 1024×1536</option>
           </select>
@@ -2270,11 +2603,13 @@
           </select>
         </div>
         <div class="reference-strip" id="referenceStrip">
-          <label class="file-button" for="referenceImageInput">上传参考图</label>
-          <input id="referenceImageInput" class="file-input-hidden" type="file" accept="image/*" multiple>
           <div class="reference-preview-list" id="referencePreviewList"></div>
-          <span class="hint" id="referenceName">未选择参考图</span>
-          <button id="clearReferenceBtn">清空参考图</button>
+          <div class="reference-upload-card">
+            <label class="file-button" for="referenceImageInput">上传参考图</label>
+            <input id="referenceImageInput" class="file-input-hidden" type="file" accept="image/*" multiple>
+            <span class="hint" id="referenceName">未选择参考图</span>
+            <button id="clearReferenceBtn">清空参考图</button>
+          </div>
         </div>
         <div class="status" id="runStatus">就绪</div>
       </section>
@@ -2321,6 +2656,7 @@
       followMessages: true
     };
     const MAX_IMAGES = 20;
+    const MAX_REFERENCE_IMAGES = 14;
     const APP_VERSION = "scroll-preserve-20260522-0058";
     const SCROLL_BOTTOM_THRESHOLD = 88;
     const SUPPORTED_IMAGE_SIZES = new Set(["auto", "1024x1024", "1536x1024", "1024x1536"]);
@@ -3093,8 +3429,8 @@
         setStatus("这张图片不能作为参考图");
         return;
       }
-      if (state.referenceImages.length >= MAX_IMAGES) {
-        setStatus(`参考图最多 ${MAX_IMAGES} 张`);
+      if (state.referenceImages.length >= MAX_REFERENCE_IMAGES) {
+        setStatus(`参考图最多 ${MAX_REFERENCE_IMAGES} 张`);
         return;
       }
       state.referenceImages.push({
@@ -3110,7 +3446,7 @@
       renderReferenceImage();
       switchMode("image");
       saveCurrentDraft();
-      setStatus(`已加入参考图（${state.referenceImages.length}/${MAX_IMAGES}）`);
+      setStatus(`已加入参考图（${state.referenceImages.length}/${MAX_REFERENCE_IMAGES}）`);
     }
 
     function setUploadedReferenceImage(image) {
@@ -3118,8 +3454,8 @@
         setStatus("参考图上传失败");
         return;
       }
-      if (state.referenceImages.length >= MAX_IMAGES) {
-        setStatus(`参考图最多 ${MAX_IMAGES} 张`);
+      if (state.referenceImages.length >= MAX_REFERENCE_IMAGES) {
+        setStatus(`参考图最多 ${MAX_REFERENCE_IMAGES} 张`);
         return;
       }
       state.referenceImages.push({
@@ -3132,7 +3468,7 @@
       renderReferenceImage();
       switchMode("image");
       saveCurrentDraft();
-      setStatus(`已上传参考图（${state.referenceImages.length}/${MAX_IMAGES}）`);
+      setStatus(`已上传参考图（${state.referenceImages.length}/${MAX_REFERENCE_IMAGES}）`);
     }
 
     function clearReferenceImage() {
@@ -3147,8 +3483,9 @@
       const images = state.referenceImages || [];
       list.innerHTML = "";
       strip.classList.toggle("active", state.mode === "image");
+      strip.classList.toggle("has-reference", images.length > 0);
       if (!images.length) {
-        $("referenceName").textContent = "未选择参考图";
+        $("referenceName").textContent = `参考图 (0/${MAX_REFERENCE_IMAGES})`;
         $("clearReferenceBtn").disabled = true;
         return;
       }
@@ -3166,7 +3503,7 @@
         };
         list.appendChild(item);
       });
-      $("referenceName").textContent = `已选择 ${images.length}/${MAX_IMAGES} 张参考图`;
+      $("referenceName").textContent = `参考图 (${images.length}/${MAX_REFERENCE_IMAGES})`;
       $("clearReferenceBtn").disabled = false;
     }
 
@@ -3359,9 +3696,9 @@
 
     async function addReferenceFiles(files) {
       const sessionId = activeSessionId();
-      const list = Array.from(files || []).slice(0, MAX_IMAGES - state.referenceImages.length);
+      const list = Array.from(files || []).slice(0, MAX_REFERENCE_IMAGES - state.referenceImages.length);
       if (!list.length) {
-        setStatus(`参考图最多 ${MAX_IMAGES} 张`);
+        setStatus(`参考图最多 ${MAX_REFERENCE_IMAGES} 张`);
         return;
       }
       setStatus("正在处理参考图...");
@@ -3379,7 +3716,7 @@
         }
         if (sessionId && activeSessionId() !== sessionId) {
           const draft = ensureDraft(sessionId);
-          const available = Math.max(0, MAX_IMAGES - draft.referenceImages.length);
+          const available = Math.max(0, MAX_REFERENCE_IMAGES - draft.referenceImages.length);
           draft.referenceImages.push(...copyDraftImages(added.slice(0, available)));
           draft.mode = "image";
           return;
@@ -3388,7 +3725,7 @@
         renderReferenceImage();
         switchMode("image");
         saveCurrentDraft();
-        setStatus(`已选择 ${state.referenceImages.length}/${MAX_IMAGES} 张参考图`);
+        setStatus(`已选择 ${state.referenceImages.length}/${MAX_REFERENCE_IMAGES} 张参考图`);
       } catch (err) {
         if (!sessionId || activeSessionId() === sessionId) setStatus(`参考图处理失败：${err.message}`);
       }
@@ -3887,7 +4224,7 @@
       $("webSearchToggle").disabled = mode !== "chat";
       renderReferenceImage();
       $("modelBadge").textContent = mode === "image" ? "图片模式" : (state.webSearch ? "联网模式" : "文字模式");
-      $("promptInput").placeholder = mode === "image" ? "输入图片提示词，Ctrl+Enter 生成" : (state.webSearch ? "输入搜索问题，Ctrl+Enter 发送" : "输入消息，Ctrl+Enter 发送");
+      $("promptInput").placeholder = mode === "image" ? "输入自然的图像描述，生成高质量视觉作品" : (state.webSearch ? "输入搜索问题，Ctrl+Enter 发送" : "输入消息，Ctrl+Enter 发送");
       if (options.saveDraft !== false) saveCurrentDraft();
     }
 

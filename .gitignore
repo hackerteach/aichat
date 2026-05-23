@@ -1,6 +1,7 @@
 data/images/
 data/sessions/
 data/uploads/
+data/model-cache.json
 
 log/
 logs/
