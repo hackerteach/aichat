@@ -18,6 +18,7 @@ const APP_VERSION = "scroll-preserve-20260522-0058";
 const PORT = Number(process.env.PORT || 8787);
 const HOST = process.env.HOST || "0.0.0.0";
 const MAX_REFERENCE_IMAGES = 20;
+const ACTIVE_STREAM_JOBS = new Map();
 const MODEL_IDENTITY_BLOCK_MESSAGE = "\u62b1\u6b49\u9519\u8bef\uff0c\u65e0\u6cd5\u56de\u7b54";
 const EMPTY_UPSTREAM_MESSAGE = "[\u9519\u8bef] \u4e0a\u6e38\u6ca1\u6709\u8fd4\u56de\u53ef\u663e\u793a\u5185\u5bb9\u3002\u5df2\u8bb0\u5f55\u65e5\u5fd7\uff0c\u8bf7\u91cd\u8bd5\uff1b\u5982\u679c\u6301\u7eed\u51fa\u73b0\uff0c\u8bf7\u68c0\u67e5\u63a5\u53e3\u8fd4\u56de\u683c\u5f0f\u6216\u6a21\u578b\u53c2\u6570\u3002";
 const MODEL_IDENTITY_GUARD_PROMPT = [
@@ -150,13 +151,59 @@ const DEFAULT_SETTINGS = {
   outputTokenParam: "max_completion_tokens",
   maxOutputTokens: "",
   temperature: "",
+  reasoningEffort: "",
+  textReasoningEffort: "",
+  imageReasoningEffort: "",
   imageSize: "1024x1024",
-  imageQuality: "auto",
+  imageQuality: "high",
   imageResponseFormat: "auto"
 };
 const FAST_MODE = "fast";
-const SUPPORTED_IMAGE_SIZES = new Set(["auto", "1024x1024", "1536x1024", "1024x1536"]);
+const HIGH_IMAGE_QUALITY = "high";
+const SUPPORTED_IMAGE_SIZES = new Set([
+  "auto",
+  "1024x1024",
+  "1024x576",
+  "576x1024",
+  "2048x2048",
+  "2048x1152",
+  "1152x2048",
+  "2880x2880",
+  "3840x2160",
+  "2160x3840"
+]);
+const IMAGE_SIZE_ALIASES = {
+  "1536x1024": "1024x576",
+  "1024x1536": "576x1024",
+  "2048x1344": "2048x1152",
+  "1344x2048": "1152x2048",
+  "3456x2304": "3840x2160",
+  "2304x3456": "2160x3840",
+  "3840x3840": "2880x2880",
+  "3840x2560": "3840x2160",
+  "2560x3840": "2160x3840"
+};
 const SUPPORTED_IMAGE_QUALITIES = new Set(["auto", "low", "medium", "high"]);
+const SUPPORTED_REASONING_EFFORTS = new Set(["none", "minimal", "low", "medium", "high", "xhigh"]);
+const REASONING_EFFORT_ALIASES = {
+  min: "minimal",
+  minimum: "minimal",
+  max: "xhigh",
+  maximum: "xhigh",
+  highest: "xhigh",
+  extreme: "xhigh",
+  x_high: "xhigh",
+  "x-high": "xhigh",
+  none: "none",
+  off: "",
+  auto: "",
+  "\u6700\u4f4e": "minimal",
+  "\u4f4e": "low",
+  "\u4e2d": "medium",
+  "\u9ad8": "high",
+  "\u6700\u9ad8": "xhigh",
+  "\u8d85\u9ad8": "xhigh"
+};
 
 function enableFastMode(payload) {
   if (payload && typeof payload === "object") payload.mode = FAST_MODE;
@@ -165,12 +212,38 @@ function enableFastMode(payload) {
 
 function normalizeImageSizeValue(value) {
   const next = String(value || "").trim();
-  return SUPPORTED_IMAGE_SIZES.has(next) ? next : DEFAULT_SETTINGS.imageSize;
+  const aliased = IMAGE_SIZE_ALIASES[next] || next;
+  return SUPPORTED_IMAGE_SIZES.has(aliased) ? aliased : DEFAULT_SETTINGS.imageSize;
 }
 
 function normalizeImageQualityValue(value) {
   const next = String(value || "").trim();
   return SUPPORTED_IMAGE_QUALITIES.has(next) ? next : DEFAULT_SETTINGS.imageQuality;
+}
+
+function normalizeReasoningEffort(value) {
+  const raw = String(value || "").trim().toLowerCase();
+  const next = Object.prototype.hasOwnProperty.call(REASONING_EFFORT_ALIASES, raw)
+    ? REASONING_EFFORT_ALIASES[raw]
+    : raw;
+  return SUPPORTED_REASONING_EFFORTS.has(next) ? next : "";
+}
+
+function reasoningEffortFor(settings, kind = "text") {
+  const scoped = kind === "image" ? settings && settings.imageReasoningEffort : settings && settings.textReasoningEffort;
+  return normalizeReasoningEffort(scoped || (settings && settings.reasoningEffort));
+}
+
+function applyChatReasoningEffort(payload, settings, kind = "text") {
+  const effort = reasoningEffortFor(settings, kind);
+  if (effort) payload.reasoning_effort = effort;
+  return payload;
+}
+
+function applyResponsesReasoningEffort(payload, settings, kind = "text") {
+  const effort = reasoningEffortFor(settings, kind);
+  if (effort) payload.reasoning = { ...(payload.reasoning || {}), effort };
+  return payload;
 }
 
 function ensureDirs() {
@@ -204,6 +277,31 @@ function newId(prefix) {
   return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 9)}`;
 }
 
+function streamJobKey(sessionId, draftId) {
+  const sid = safeId(sessionId);
+  const did = safeId(draftId);
+  return sid && did ? `${sid}:${did}` : "";
+}
+
+function registerStreamJob(sessionId, draftId, aborter) {
+  const key = streamJobKey(sessionId, draftId);
+  if (key && aborter) ACTIVE_STREAM_JOBS.set(key, aborter);
+}
+
+function unregisterStreamJob(sessionId, draftId) {
+  const key = streamJobKey(sessionId, draftId);
+  if (key) ACTIVE_STREAM_JOBS.delete(key);
+}
+
+function stopStreamJob(sessionId, draftId) {
+  const key = streamJobKey(sessionId, draftId);
+  const aborter = key ? ACTIVE_STREAM_JOBS.get(key) : null;
+  if (!aborter) return false;
+  aborter.abort();
+  ACTIVE_STREAM_JOBS.delete(key);
+  return true;
+}
+
 function sessionFile(id) {
   return path.join(SESSION_DIR, `${safeId(id)}.json`);
 }
@@ -214,7 +312,7 @@ function loadSettings() {
 }
 
 function publicSettings(settings) {
-  const { apiKey, ...safeSettings } = settings;
+  const { apiKey, reasoningEffort, textReasoningEffort, imageReasoningEffort, ...safeSettings } = settings;
   return safeSettings;
 }
 
@@ -228,6 +326,9 @@ function mergeRuntimeSettings(overrides = {}) {
   const saved = loadSettings();
   const next = { ...saved, ...overrides };
   next.apiKey = typeof overrides.apiKey === "string" ? overrides.apiKey : (saved.apiKey || "");
+  next.reasoningEffort = saved.reasoningEffort || "";
+  next.textReasoningEffort = saved.textReasoningEffort || "";
+  next.imageReasoningEffort = saved.imageReasoningEffort || "";
   return next;
 }
 
@@ -414,7 +515,8 @@ function listSessions() {
       title: session.title || "未命名会话",
       createdAt: session.createdAt,
       updatedAt: session.updatedAt,
-      count: Array.isArray(session.messages) ? session.messages.length : 0
+      count: Array.isArray(session.messages) ? session.messages.filter((msg) => !(msg && msg.streamingDraft)).length : 0,
+      running: Array.isArray(session.messages) && session.messages.some((msg) => msg && msg.streamingDraft)
     }))
     .sort((a, b) => String(b.updatedAt || "").localeCompare(String(a.updatedAt || "")));
 }
@@ -567,7 +669,7 @@ function messageCost(message) {
 function buildContextMessages(session, settings) {
   const budget = Math.max(4000, Number(settings.contextChars || DEFAULT_SETTINGS.contextChars));
   const source = Array.isArray(session.messages) ? session.messages : [];
-  const messages = source.filter((msg) => msg && msg.role && ["user", "assistant", "system"].includes(msg.role));
+  const messages = source.filter((msg) => msg && !msg.streamingDraft && msg.role && ["user", "assistant", "system"].includes(msg.role));
   const latestUploadMessage = [...source].reverse().find((msg) => Array.isArray(msg.uploads) && msg.uploads.length && !msg.uploadsSentAt);
   const latestUploadMessageId = latestUploadMessage ? latestUploadMessage.id : "";
   const prepared = [];
@@ -806,7 +908,9 @@ function saveResponseImages(json, prompt) {
 }
 
 function latestSessionImage(session) {
-  const messages = Array.isArray(session && session.messages) ? session.messages : [];
+  const messages = Array.isArray(session && session.messages)
+    ? session.messages.filter((msg) => !(msg && (msg.streamingDraft || msg.pendingGeneration)))
+    : [];
   for (let i = messages.length - 1; i >= 0; i -= 1) {
     const images = Array.isArray(messages[i].images) ? messages[i].images : [];
     if (images.length) return images[images.length - 1];
@@ -843,7 +947,9 @@ function responseContextLine(msg) {
 function buildResponsesContextPrompt(session, settings, currentText, purpose = "answer") {
   const budget = Math.max(4000, Number(settings.contextChars || DEFAULT_SETTINGS.contextChars));
   const contextBudget = Math.max(1200, budget - String(currentText || "").length - 1000);
-  const messages = Array.isArray(session && session.messages) ? session.messages : [];
+  const messages = Array.isArray(session && session.messages)
+    ? session.messages.filter((msg) => !(msg && (msg.streamingDraft || msg.pendingGeneration)))
+    : [];
   const entries = messages
     .map((msg) => ({ msg, line: responseContextLine(msg) }))
     .filter((entry) => entry.line)
@@ -914,6 +1020,61 @@ function logRequest(event, value = {}) {
   } catch {}
 }
 
+function parseJsonOrSseResponse(text) {
+  try {
+    return JSON.parse(text);
+  } catch {}
+
+  const parsedEvents = [];
+  const events = String(text || "").split(/\r?\n\r?\n/);
+  for (const eventText of events) {
+    const data = eventText
+      .split(/\r?\n/)
+      .filter((line) => line.startsWith("data:"))
+      .map((line) => line.slice(5).trim())
+      .join("\n")
+      .trim();
+    if (!data || data === "[DONE]") continue;
+    try {
+      parsedEvents.push(JSON.parse(data));
+    } catch {}
+  }
+
+  const outputItems = [];
+  const seenOutputItems = new Set();
+  for (const event of parsedEvents) {
+    const item = event && event.item && typeof event.item === "object" ? event.item : null;
+    if (!item || event.type !== "response.output_item.done") continue;
+    const key = item.id || `${event.output_index || outputItems.length}:${item.type || ""}`;
+    if (seenOutputItems.has(key)) continue;
+    seenOutputItems.add(key);
+    outputItems.push(item);
+  }
+
+  const withOutputItems = (response) => {
+    if (!response || typeof response !== "object") return response;
+    if ((!Array.isArray(response.output) || !response.output.length) && outputItems.length) {
+      response.output = outputItems;
+    }
+    return response;
+  };
+
+  for (let i = parsedEvents.length - 1; i >= 0; i -= 1) {
+    const item = parsedEvents[i];
+    if (item && item.response && (item.type === "response.completed" || item.response.status === "completed")) {
+      return withOutputItems(item.response);
+    }
+  }
+  for (let i = parsedEvents.length - 1; i >= 0; i -= 1) {
+    const item = parsedEvents[i];
+    if (item && item.response) return withOutputItems(item.response);
+  }
+  if (outputItems.length) return { output: outputItems };
+  if (parsedEvents.length) return parsedEvents[parsedEvents.length - 1];
+
+  throw new Error(`Unexpected token ${JSON.stringify(String(text || "").slice(0, 12))}`);
+}
+
 function requestJsonWithTimeout(urlValue, options = {}, timeoutMs = 600000, parentSignal = null) {
   return new Promise((resolve, reject) => {
     const parsed = new URL(urlValue);
@@ -944,9 +1105,9 @@ function requestJsonWithTimeout(urlValue, options = {}, timeoutMs = 600000, pare
           return;
         }
         try {
-          resolve(JSON.parse(text));
+          resolve(parseJsonOrSseResponse(text));
         } catch (err) {
-          reject(new Error(`图片接口返回不是有效 JSON: ${err.message}`));
+          reject(new Error(`上游接口返回不是有效 JSON/SSE: ${err.message}`));
         }
       });
     });
@@ -1007,7 +1168,10 @@ function sleep(ms) {
 }
 
 function isRetryableImageError(err) {
-  return ["ECONNRESET", "EPIPE", "ETIMEDOUT"].includes(err.code);
+  const status = Number(err && err.statusCode || 0);
+  return ["ECONNRESET", "EPIPE", "ETIMEDOUT"].includes(err && err.code)
+    || status === 429
+    || (status >= 500 && status < 600);
 }
 
 function readBody(req) {
@@ -1045,7 +1209,20 @@ function serveFile(res, file, contentType) {
 }
 
 function sseSend(res, payload) {
-  res.write(`data: ${JSON.stringify(payload)}\n\n`);
+  if (!res || res.writableEnded || res.destroyed) return false;
+  try {
+    res.write(`data: ${JSON.stringify(payload)}\n\n`);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function sseEnd(res) {
+  if (!res || res.writableEnded || res.destroyed) return;
+  try {
+    res.end();
+  } catch {}
 }
 
 function contentPartText(part) {
@@ -1070,7 +1247,6 @@ function extractDelta(json) {
     const delta = choice.delta || {};
     return (
       contentToText(delta.content) ||
-      contentToText(delta.reasoning_content) ||
       contentToText(choice.message && choice.message.content) ||
       contentToText(choice.text) ||
       ""
@@ -1081,6 +1257,49 @@ function extractDelta(json) {
   if (json.type === "text_delta") return contentToText(json.text);
   if (json.type === "content_block_delta" && json.delta) return contentToText(json.delta.text);
   return contentToText(json.delta) || contentToText(json.content) || contentToText(json.text) || "";
+}
+
+function localizeReasoningLine(line) {
+  const text = String(line || "").trim();
+  if (!text) return "";
+  if (!/[a-zA-Z]/.test(text)) return text;
+  const lower = text.toLowerCase();
+  if (/day of the week|weekday|\bdate\b|today|tomorrow|yesterday|calendar/.test(lower)) return "正在核对日期和星期。";
+  if (/considering user response|user (is|asked|asks|said|says|saying|wants|expects|requested)/.test(lower)) return "正在理解用户的问题。";
+  if (/calculat|compute|determin|figure out|counting|offset/.test(lower)) return "正在计算并核对结果。";
+  if (/code|repo|file|function|server|frontend|backend|test|request|payload|api/.test(lower)) return "正在检查相关代码和接口结果。";
+  if (/image|picture|photo|generate|size|quality/.test(lower)) return "正在分析图片生成请求。";
+  if (/need to|i should|i will|craft|answer|reply|respond|final/.test(lower)) return "正在组织中文回答。";
+  return "正在分析问题并整理答案。";
+}
+
+function localizeReasoningContent(value) {
+  const text = String(value || "").trim();
+  if (!text) return "";
+  const lines = text.split(/\r?\n+/).map(localizeReasoningLine).filter(Boolean);
+  const unique = [];
+  for (const line of lines) {
+    if (unique[unique.length - 1] !== line) unique.push(line);
+  }
+  return unique.join("\n");
+}
+
+function extractReasoningDelta(json) {
+  const choice = json && json.choices && json.choices[0];
+  if (choice) {
+    const delta = choice.delta || {};
+    return localizeReasoningContent(
+      contentToText(delta.reasoning_content) ||
+      contentToText(delta.reasoning) ||
+      contentToText(choice.message && choice.message.reasoning_content) ||
+      ""
+    );
+  }
+  if (!json || typeof json !== "object") return "";
+  if (typeof json.type === "string" && /reasoning/i.test(json.type)) {
+    return localizeReasoningContent(contentToText(json.delta) || contentToText(json.content) || contentToText(json.text));
+  }
+  return "";
 }
 
 function describeStreamEvent(json) {
@@ -1107,7 +1326,7 @@ async function streamChat(req, res, body) {
   const settings = mergeRuntimeSettings(body.settings || {});
   const session = loadSession(body.sessionId) || makeSession();
   const userText = String(body.userText || "").trim();
-  const draftAssistantId = safeId(body.draftAssistantId);
+  const draftAssistantId = safeId(body.draftAssistantId) || newId("draft_chat");
   const uploadedImages = saveUploadedImages(Array.isArray(body.images) ? body.images : []);
   logRequest("chat_stream_start", {
     sessionId: session.id,
@@ -1148,16 +1367,18 @@ async function streamChat(req, res, body) {
     sseSend(res, { type: "user_saved", sessionId: session.id, message: userMessage });
     sseSend(res, { type: "delta", content: MODEL_IDENTITY_BLOCK_MESSAGE });
     sseSend(res, { type: "done", sessionId: session.id, message: assistantMessage, blocked: "model_identity" });
-    return res.end();
+    return sseEnd(res);
   }
 
   const apiMessages = buildContextMessages(session, settings);
+  upsertAssistantDraft(session, draftAssistantId, uploadedImages.length ? "\u6b63\u5728\u8bc6\u522b\u56fe\u7247..." : "\u6b63\u5728\u8f93\u51fa...");
   const payload = {
     model: settings.chatModel || DEFAULT_SETTINGS.chatModel,
     messages: apiMessages,
     stream: true
   };
   enableFastMode(payload);
+  applyChatReasoningEffort(payload, settings);
 
   const temperature = String(settings.temperature ?? "").trim();
   if (temperature !== "") payload.temperature = Number(temperature);
@@ -1182,8 +1403,8 @@ async function streamChat(req, res, body) {
   res.on("close", () => {
     if (res.writableEnded) return;
     closedByClient = true;
-    aborter.abort();
   });
+  registerStreamJob(session.id, draftAssistantId, aborter);
 
   let assistantText = "";
   let rawAssistantText = "";
@@ -1245,6 +1466,9 @@ async function streamChat(req, res, body) {
       lastFinishReason = extractFinishReason(json) || lastFinishReason;
       if (json.usage) upstreamUsage = json.usage;
 
+      const reasoningDelta = extractReasoningDelta(json);
+      if (reasoningDelta) sseSend(res, { type: "reasoning_delta", content: reasoningDelta });
+
       const delta = extractDelta(json);
       if (!delta) return "";
       extractedEventCount += 1;
@@ -1297,13 +1521,14 @@ async function streamChat(req, res, body) {
       removeAssistantDraft(session, draftAssistantId);
       session.messages.push(assistantMessage);
       saveSession(session);
+      unregisterStreamJob(session.id, draftAssistantId);
       logRequest("chat_stream_done", {
         sessionId: session.id,
         assistantChars: bodyText(assistantMessage).length,
         blocked: "model_identity_output"
       });
       sseSend(res, { type: "done", sessionId: session.id, message: assistantMessage, blocked: "model_identity_output" });
-      return res.end();
+      return sseEnd(res);
     }
     flushPendingOutput();
 
@@ -1332,13 +1557,14 @@ async function streamChat(req, res, body) {
     removeAssistantDraft(session, draftAssistantId);
     session.messages.push(assistantMessage);
     saveSession(session);
+    unregisterStreamJob(session.id, draftAssistantId);
     logRequest("chat_stream_done", {
       sessionId: session.id,
       assistantChars: assistantText.length,
       messageCount: session.messages.length
     });
     sseSend(res, { type: "done", sessionId: session.id, message: assistantMessage });
-    res.end();
+    sseEnd(res);
   } catch (err) {
     const partialText = `${assistantText || ""}${pendingOutput || ""}`.trim();
     let partialMessage = null;
@@ -1356,20 +1582,33 @@ async function streamChat(req, res, body) {
       if (uploadedImages.length) userMessage.uploadsSentAt = nowIso();
       session.messages.push(partialMessage);
       saveSession(session);
+      unregisterStreamJob(session.id, draftAssistantId);
       logRequest("chat_stream_partial_saved", {
         sessionId: session.id,
         assistantChars: partialText.length,
         error: partialMessage.error
       });
     }
-    if (!res.writableEnded) {
+    if (!res.writableEnded && !res.destroyed) {
       if (partialMessage) {
         sseSend(res, { type: "done", sessionId: session.id, message: partialMessage, partial: true });
       }
       sseSend(res, { type: "error", error: err.name === "AbortError" ? "已中断" : err.message });
-      res.end();
+      sseEnd(res);
     }
     if (!partialMessage) {
+      removeAssistantDraft(session, draftAssistantId);
+      const errorText = err.name === "AbortError" ? "\u5df2\u4e2d\u65ad" : err.message;
+      session.messages.push({
+        id: newId("msg"),
+        role: "assistant",
+        content: `[\u9519\u8bef] ${errorText}`,
+        interrupted: true,
+        error: errorText,
+        createdAt: nowIso()
+      });
+      saveSession(session);
+      unregisterStreamJob(session.id, draftAssistantId);
       logRequest("chat_stream_error_no_content", {
         sessionId: session.id,
         error: err.name === "AbortError" ? "已中断" : err.message
@@ -1407,10 +1646,7 @@ async function generateImages(body, signal = null) {
     n: Math.max(1, Math.min(4, Number(body.n || 1))),
     size: normalizeImageSizeValue(body.size || settings.imageSize)
   };
-  enableFastMode(payload);
-
-  const quality = normalizeImageQualityValue(body.quality || settings.imageQuality);
-  if (quality && quality !== "auto") payload.quality = quality;
+  payload.quality = HIGH_IMAGE_QUALITY;
 
   const responseFormat = body.responseFormat || settings.imageResponseFormat;
   if (responseFormat && responseFormat !== "auto") payload.response_format = responseFormat;
@@ -1460,20 +1696,6 @@ async function generateImages(body, signal = null) {
       });
       if (err.name === "TimeoutError") throw new Error("图片接口超时：600 秒内没有返回。请检查图片模型名、接口是否支持 /v1/images/generations，或稍后重试。");
       if (err.name === "AbortError") throw new Error("图片生成已中断");
-      if (referenceImage && attempt === maxAttempts && err.statusCode) {
-        appendLog(IMAGE_DEBUG_LOG, {
-          event: "edit_fallback_to_generation",
-          status: err.statusCode,
-          message: err.message
-        });
-        const fallbackPayload = { ...payload };
-        json = await requestJsonWithTimeout(endpoint(settings.apiBase, "/images/generations"), {
-          method: "POST",
-          headers: authHeaders(settings),
-          body: JSON.stringify(fallbackPayload)
-        }, Number(body.timeoutMs || 600000), signal);
-        break;
-      }
       if (attempt < maxAttempts && isRetryableImageError(err)) {
         await sleep(3000);
         continue;
@@ -1542,8 +1764,8 @@ async function generateImages(body, signal = null) {
     createdAt: nowIso()
   };
   session.messages.push(userMessage, assistantMessage);
-  if (!session.title || session.title === "新会话") {
-    session.title = prompt.replace(/\s+/g, " ").slice(0, 32) || "图片会话";
+  if (!session.title || session.title === "\u65b0\u4f1a\u8bdd") {
+    session.title = prompt.replace(/\s+/g, " ").slice(0, 32) || "\u56fe\u7247\u4f1a\u8bdd";
   }
   saveSession(session);
 
@@ -1577,11 +1799,14 @@ async function searchWithResponses(body, signal = null) {
 
   const payload = {
     model: settings.chatModel || DEFAULT_SETTINGS.chatModel,
-    input: buildResponsesContextPrompt(session, settings, userText, "web_search"),
-    tools: [{ type: "web_search" }],
-    max_output_tokens: Math.max(200, Math.min(3000, Number(body.maxOutputTokens || 1200)))
+    input: [{
+      role: "user",
+      content: [{ type: "input_text", text: buildResponsesContextPrompt(session, settings, userText, "web_search") }]
+    }],
+    tools: [{ type: "web_search" }]
   };
   enableFastMode(payload);
+  applyResponsesReasoningEffort(payload, settings);
   const instructions = responseInstructions(session);
   if (instructions) payload.instructions = instructions;
 
@@ -1627,6 +1852,7 @@ async function generateResponseImages(body, signal = null, progress = () => {}) 
   const settings = mergeRuntimeSettings(body.settings || {});
   const session = loadSession(body.sessionId) || makeSession();
   const prompt = String(body.prompt || "").trim();
+  const draftAssistantId = safeId(body.draftAssistantId) || newId("draft_image");
   if (!prompt) throw new Error("图片提示词不能为空");
 
   progress({ type: "progress", phase: "validated", step: 1 });
@@ -1654,9 +1880,25 @@ async function generateResponseImages(body, signal = null, progress = () => {}) 
   const referenceDataUrls = effectiveReferenceImages.map(referenceImageDataUrl).filter(Boolean).slice(0, MAX_REFERENCE_IMAGES);
   const count = Math.max(1, Math.min(4, Number(body.n || 1)));
   const size = normalizeImageSizeValue(body.size || settings.imageSize);
-  const quality = normalizeImageQualityValue(body.quality || settings.imageQuality);
+  const quality = HIGH_IMAGE_QUALITY;
   const saved = [];
   const responseIds = [];
+  const userMessage = {
+    id: newId("msg"),
+    role: "user",
+    kind: "image_prompt",
+    content: prompt,
+    referenceImages: effectiveReferenceImages,
+    referenceImage: effectiveReferenceImages[0] || null,
+    autoReferenceImage: !normalizedReferences.explicit && Boolean(effectiveReferenceImages.length),
+    pendingGeneration: true,
+    createdAt: nowIso()
+  };
+  session.messages.push(userMessage);
+  if (!session.title || session.title === "\u65b0\u4f1a\u8bdd") {
+    session.title = prompt.replace(/\s+/g, " ").slice(0, 32) || "\u56fe\u7247\u4f1a\u8bdd";
+  }
+  upsertAssistantDraft(session, draftAssistantId, "\u6b63\u5728\u751f\u6210\u56fe\u7247...");
   progress({ type: "progress", phase: "references_ready", step: 3, count, referenceCount: referenceDataUrls.length });
 
   for (let index = 0; index < count; index += 1) {
@@ -1669,41 +1911,62 @@ async function generateResponseImages(body, signal = null, progress = () => {}) 
     );
     const content = [{ type: "input_text", text: contextPrompt }];
     for (const dataUrl of referenceDataUrls) content.push({ type: "input_image", image_url: dataUrl });
-    const imageTool = enableFastMode({ type: "image_generation", size, quality });
+    const imageTool = { type: "image_generation", size, quality };
     const payload = {
       model: settings.chatModel || DEFAULT_SETTINGS.chatModel,
-      input: referenceDataUrls.length ? [{ role: "user", content }] : contextPrompt,
-      tools: [imageTool],
-      max_output_tokens: 80
+      input: [{ role: "user", content }],
+      tools: [imageTool]
     };
-    enableFastMode(payload);
+    applyResponsesReasoningEffort(payload, settings, "image");
     const instructions = responseInstructions(session);
     if (instructions) payload.instructions = instructions;
 
-    const json = await requestJsonWithTimeout(endpoint(settings.apiBase, "/responses"), {
-      method: "POST",
-      headers: authHeaders(settings),
-      body: JSON.stringify(payload)
-    }, Number(body.timeoutMs || 600000), signal);
-
-    progress({ type: "progress", phase: "received", step: 5, index: index + 1, count, saved: saved.length });
+    let json = null;
+    const maxAttempts = Math.max(1, Math.min(3, Number(body.imageAttempts || 2)));
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      try {
+        appendLog(IMAGE_DEBUG_LOG, {
+          event: "responses_image_attempt",
+          attempt,
+          max_attempts: maxAttempts,
+          model: payload.model,
+          size,
+          quality
+        });
+        json = await requestJsonWithTimeout(endpoint(settings.apiBase, "/responses"), {
+          method: "POST",
+          headers: authHeaders(settings),
+          body: JSON.stringify(payload)
+        }, Number(body.timeoutMs || 600000), signal);
+        break;
+      } catch (err) {
+        appendLog(IMAGE_DEBUG_LOG, {
+          event: "responses_image_error",
+          attempt,
+          name: err.name,
+          code: err.code || "",
+          message: err.message,
+          status: err.statusCode || ""
+        });
+        if (err.name === "TimeoutError") throw err;
+        if (err.name === "AbortError") throw err;
+        if (attempt < maxAttempts && isRetryableImageError(err)) {
+          await sleep(3000);
+          continue;
+        }
+        throw err;
+      }
+    }
+    if (!json) throw new Error("图片接口没有返回结果");
     responseIds.push(json.id || "");
     const nextImages = saveResponseImages(json, prompt);
+
+    progress({ type: "progress", phase: "received", step: 5, index: index + 1, count, saved: saved.length });
     saved.push(...nextImages);
     progress({ type: "progress", phase: "saved", step: 6, index: index + 1, count, saved: saved.length, newImages: nextImages.length });
   }
 
   progress({ type: "progress", phase: "finalizing", step: 7, saved: saved.length });
-  const userMessage = {
-    id: newId("msg"),
-    role: "user",
-    kind: "image_prompt",
-    content: prompt,
-    referenceImages: effectiveReferenceImages,
-    referenceImage: effectiveReferenceImages[0] || null,
-    autoReferenceImage: !normalizedReferences.explicit && Boolean(effectiveReferenceImages.length),
-    createdAt: nowIso()
-  };
   const assistantMessage = {
     id: newId("msg"),
     role: "assistant",
@@ -1716,9 +1979,11 @@ async function generateResponseImages(body, signal = null, progress = () => {}) 
     autoReferenceImage: !normalizedReferences.explicit && Boolean(effectiveReferenceImages.length),
     createdAt: nowIso()
   };
-  session.messages.push(userMessage, assistantMessage);
-  if (!session.title || session.title === "新会话") {
-    session.title = prompt.replace(/\s+/g, " ").slice(0, 32) || "图片会话";
+  delete userMessage.pendingGeneration;
+  removeAssistantDraft(session, draftAssistantId);
+  session.messages.push(assistantMessage);
+  if (!session.title || session.title === "\u65b0\u4f1a\u8bdd") {
+    session.title = prompt.replace(/\s+/g, " ").slice(0, 32) || "\u56fe\u7247\u4f1a\u8bdd";
   }
   saveSession(session);
   progress({ type: "progress", phase: "done_saving", step: 8, saved: saved.length });
@@ -1727,6 +1992,8 @@ async function generateResponseImages(body, signal = null, progress = () => {}) 
 }
 
 async function streamResponseImages(req, res, body) {
+  const draftAssistantId = safeId(body.draftAssistantId) || newId("draft_image");
+  body.draftAssistantId = draftAssistantId;
   res.writeHead(200, {
     "Content-Type": "text/event-stream; charset=utf-8",
     ...NO_STORE_HEADERS,
@@ -1740,24 +2007,42 @@ async function streamResponseImages(req, res, body) {
   res.on("close", () => {
     if (res.writableEnded) return;
     closedByClient = true;
-    aborter.abort();
   });
+  registerStreamJob(body.sessionId, draftAssistantId, aborter);
 
   const sendProgress = (payload) => {
-    if (!res.writableEnded) sseSend(res, payload);
+    if (!res.writableEnded && !res.destroyed) sseSend(res, payload);
   };
 
   try {
     sendProgress({ type: "progress", phase: "queued", step: 0 });
     const result = await generateResponseImages(body, aborter.signal, sendProgress);
-    if (!res.writableEnded) {
+    unregisterStreamJob(result.sessionId || body.sessionId, draftAssistantId);
+    if (!res.writableEnded && !res.destroyed) {
       sseSend(res, { type: "done", ...result });
-      res.end();
+      sseEnd(res);
     }
   } catch (err) {
-    if (!res.writableEnded) {
-      sseSend(res, { type: "error", error: err.name === "AbortError" || closedByClient ? "已停止" : err.message });
-      res.end();
+    const errorText = err.name === "AbortError" ? "\u5df2\u505c\u6b62" : err.message;
+    unregisterStreamJob(body.sessionId, draftAssistantId);
+    const session = loadSession(body.sessionId);
+    if (session) {
+      removeAssistantDraft(session, draftAssistantId);
+      session.messages.push({
+        id: newId("msg"),
+        role: "assistant",
+        kind: "image",
+        content: `[\u9519\u8bef] ${errorText}`,
+        images: [],
+        interrupted: true,
+        error: errorText,
+        createdAt: nowIso()
+      });
+      saveSession(session);
+    }
+    if (!res.writableEnded && !res.destroyed) {
+      sseSend(res, { type: "error", error: errorText });
+      sseEnd(res);
     }
   }
 }
@@ -1832,6 +2117,9 @@ async function route(req, res) {
     delete next.chatModel;
     delete next.imageModel;
     delete next.apiKey;
+    delete next.reasoningEffort;
+    delete next.textReasoningEffort;
+    delete next.imageReasoningEffort;
     delete next.clearApiKey;
     writeJson(SETTINGS_FILE, next);
     return sendJson(res, 200, publicSettings(loadSettings()));
@@ -1864,6 +2152,12 @@ async function route(req, res) {
     const message = recoverAssistantMessage(session, body.content);
     if (!message) return sendJson(res, 400, { error: "恢复内容为空" });
     return sendJson(res, 200, { session, message });
+  }
+
+  const stopJobMatch = pathname.match(/^\/api\/sessions\/([a-zA-Z0-9_-]+)\/jobs\/([a-zA-Z0-9_-]+)\/stop$/);
+  if (stopJobMatch && req.method === "POST") {
+    const stopped = stopStreamJob(stopJobMatch[1], stopJobMatch[2]);
+    return sendJson(res, 200, { stopped });
   }
 
   const sessionMatch = pathname.match(/^\/api\/sessions\/([a-zA-Z0-9_-]+)$/);

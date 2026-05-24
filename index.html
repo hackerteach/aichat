@@ -1083,8 +1083,9 @@
       flex: 0 0 148px;
     }
 
-    #imageSize {
-      flex-basis: 166px;
+    #imageAspect,
+    #imageScale {
+      flex-basis: 126px;
     }
 
     .pill {
@@ -1558,7 +1559,8 @@
         box-shadow: 0 2px 10px rgba(17, 24, 39, 0.05);
       }
 
-      .composer.mode-image #imageSize {
+      .composer.mode-image #imageAspect,
+      .composer.mode-image #imageScale {
         flex-basis: auto;
       }
 
@@ -2583,17 +2585,21 @@
           <div class="upload-preview" id="uploadPreview"></div>
         </div>
         <div class="toolbar" id="imageOptions" style="display:none">
-          <select id="imageSize">
-            <option value="auto">自动尺寸</option>
-            <option value="1024x1024">1:1 1K</option>
-            <option value="1536x1024">横图 1536×1024</option>
-            <option value="1024x1536">竖图 1024×1536</option>
+          <select id="imageAspect">
+            <option value="1:1">1:1</option>
+            <option value="16:9">16:9</option>
+            <option value="9:16">9:16</option>
+          </select>
+          <select id="imageScale">
+            <option value="1k">1K</option>
+            <option value="2k">2K</option>
+            <option value="4k">4K</option>
           </select>
           <select id="imageQuality">
             <option value="auto">自动质量</option>
             <option value="low">低</option>
             <option value="medium">中</option>
-            <option value="high">高</option>
+            <option value="high" selected>高</option>
           </select>
           <select id="imageCount">
             <option value="1">1 张</option>
@@ -2655,23 +2661,70 @@
       composerExpanded: false,
       followMessages: true
     };
+    let runningPollTimer = null;
+    let runningPollBusy = false;
     const MAX_IMAGES = 20;
     const MAX_REFERENCE_IMAGES = 14;
     const APP_VERSION = "scroll-preserve-20260522-0058";
     const SCROLL_BOTTOM_THRESHOLD = 88;
-    const SUPPORTED_IMAGE_SIZES = new Set(["auto", "1024x1024", "1536x1024", "1024x1536"]);
+    const IMAGE_SIZE_MATRIX = {
+      "1k": {
+        "1:1": "1024x1024",
+        "16:9": "1024x576",
+        "9:16": "576x1024"
+      },
+      "2k": {
+        "1:1": "2048x2048",
+        "16:9": "2048x1152",
+        "9:16": "1152x2048"
+      },
+      "4k": {
+        "1:1": "2880x2880",
+        "16:9": "3840x2160",
+        "9:16": "2160x3840"
+      }
+    };
+    const IMAGE_SIZE_ALIASES = {
+      "1536x1024": "1024x576",
+      "1024x1536": "576x1024",
+      "2048x1344": "2048x1152",
+      "1344x2048": "1152x2048",
+      "3456x2304": "3840x2160",
+      "2304x3456": "2160x3840",
+      "3840x3840": "2880x2880",
+      "3840x2560": "3840x2160",
+      "2560x3840": "2160x3840"
+    };
+    const SUPPORTED_IMAGE_SIZES = new Set(Object.values(IMAGE_SIZE_MATRIX).flatMap((group) => Object.values(group)));
     const SUPPORTED_IMAGE_QUALITIES = new Set(["auto", "low", "medium", "high"]);
 
     const $ = (id) => document.getElementById(id);
 
     function normalizeImageSizeValue(value) {
       const next = String(value || "").trim();
-      return SUPPORTED_IMAGE_SIZES.has(next) ? next : "1024x1024";
+      const aliased = IMAGE_SIZE_ALIASES[next] || next;
+      return SUPPORTED_IMAGE_SIZES.has(aliased) ? aliased : "1024x1024";
+    }
+
+    function imageSizeFromControls() {
+      const aspect = String($("imageAspect").value || "1:1");
+      const scale = String($("imageScale").value || "1k");
+      return IMAGE_SIZE_MATRIX[scale]?.[aspect] || IMAGE_SIZE_MATRIX["1k"]["1:1"];
+    }
+
+    function splitImageSizeValue(value) {
+      const normalized = normalizeImageSizeValue(value);
+      for (const [scale, group] of Object.entries(IMAGE_SIZE_MATRIX)) {
+        for (const [aspect, size] of Object.entries(group)) {
+          if (size === normalized) return { aspect, scale };
+        }
+      }
+      return { aspect: "1:1", scale: "1k" };
     }
 
     function normalizeImageQualityValue(value) {
       const next = String(value || "").trim();
-      return SUPPORTED_IMAGE_QUALITIES.has(next) ? next : "auto";
+      return SUPPORTED_IMAGE_QUALITIES.has(next) ? next : "high";
     }
 
     async function api(path, options = {}) {
@@ -2817,8 +2870,26 @@
       return id ? state.jobs[id] || null : null;
     }
 
+    function hasServerRunningDraft(id = activeSessionId()) {
+      if (!id) return false;
+      if (getServerRunningDraft(id)) return true;
+      const listed = state.sessions.find((item) => item.id === id);
+      if (listed && listed.running) return true;
+      return false;
+    }
+
+    function getServerRunningDraft(id = activeSessionId()) {
+      if (!id || !state.session || state.session.id !== id) return null;
+      return (state.session.messages || []).find((msg) => msg && msg.streamingDraft) || null;
+    }
+
+    function hasAnyServerRunningDraft() {
+      if (state.sessions.some((item) => item && item.running)) return true;
+      return Boolean(state.session && (state.session.messages || []).some((msg) => msg && msg.streamingDraft));
+    }
+
     function isSessionRunning(id = activeSessionId()) {
-      return Boolean(getSessionJob(id));
+      return Boolean(getSessionJob(id)) || hasServerRunningDraft(id);
     }
 
     function jobLabel(job) {
@@ -2849,17 +2920,33 @@
       return "正在生成图片...";
     }
 
+    function appendReasoningPreview(current, next) {
+      const lines = `${current || ""}\n${next || ""}`
+        .split(/\r?\n+/)
+        .map((line) => line.trim())
+        .filter(Boolean);
+      const unique = [];
+      for (const line of lines) {
+        if (unique[unique.length - 1] !== line) unique.push(line);
+      }
+      return unique.slice(-8).join("\n");
+    }
+
     function updateRunControls() {
       const job = getSessionJob();
-      $("sendBtn").disabled = Boolean(job);
-      $("stopBtn").disabled = !job;
+      const serverDraft = getServerRunningDraft();
+      const serverRunning = Boolean(serverDraft) || hasServerRunningDraft();
+      $("sendBtn").disabled = Boolean(job) || serverRunning;
+      $("stopBtn").disabled = !job && !serverDraft;
       if (job) setStatus(jobLabel(job));
+      else if (serverRunning) setStatus("正在处理...");
     }
 
     function startSessionJob(sessionId, job) {
       state.jobs[sessionId] = {
         sessionId,
         type: job.type || "chat",
+        draftAssistantId: job.draftAssistantId || "",
         aborter: job.aborter || null,
         tempMessages: Array.isArray(job.tempMessages) ? job.tempMessages : [],
         assistantContent: job.assistantContent || "",
@@ -2881,6 +2968,31 @@
       await loadSessions(false);
       if (activeSessionId() === sessionId) await openSession(sessionId, { preserveScroll: true, scrollSnapshot });
       else renderSessions();
+    }
+
+    function startRunningPoller() {
+      if (runningPollTimer) return;
+      runningPollTimer = window.setInterval(refreshRunningSessions, 2500);
+    }
+
+    async function refreshRunningSessions() {
+      if (runningPollBusy || !hasAnyServerRunningDraft()) return;
+      runningPollBusy = true;
+      const currentId = activeSessionId();
+      const scrollSnapshot = currentId ? getMessagesScrollSnapshot() : null;
+      try {
+        await loadSessions(false);
+        if (currentId && state.session && state.session.id === currentId) {
+          await openSession(currentId, {
+            preserveScroll: true,
+            scrollSnapshot,
+            scrollToBottom: false
+          });
+        }
+      } catch {
+      } finally {
+        runningPollBusy = false;
+      }
     }
 
     async function recoverStreamedAssistant(sessionId, content) {
@@ -2916,6 +3028,18 @@
 
     function stopCurrentSessionJob() {
       const job = getSessionJob();
+      if (job && job.sessionId && job.draftAssistantId) {
+        api(`/api/sessions/${job.sessionId}/jobs/${job.draftAssistantId}/stop`, { method: "POST" }).catch(() => null);
+      } else {
+        const draft = getServerRunningDraft();
+        const sessionId = activeSessionId();
+        if (sessionId && draft && draft.id) {
+          api(`/api/sessions/${sessionId}/jobs/${draft.id}/stop`, { method: "POST" })
+            .then(() => refreshRunningSessions())
+            .catch(() => null);
+          setStatus("正在停止...");
+        }
+      }
       if (job && job.aborter) job.aborter.abort();
     }
 
@@ -3733,8 +3857,10 @@
 
     function fillSettings() {
       const s = state.settings;
-      $("imageSize").value = normalizeImageSizeValue(s.imageSize || "1024x1024");
-      $("imageQuality").value = normalizeImageQualityValue(s.imageQuality || "auto");
+      const imageSize = splitImageSizeValue(s.imageSize || "1024x1024");
+      $("imageAspect").value = imageSize.aspect;
+      $("imageScale").value = imageSize.scale;
+      $("imageQuality").value = normalizeImageQualityValue(s.imageQuality || "high");
       $("modelBadge").textContent = "文字模式";
     }
 
@@ -3814,7 +3940,12 @@
       restoreDraft(id);
       updateMobileShell();
       updateRunControls();
-      if (!getSessionJob(id)) setStatus("就绪");
+      if (isSessionRunning(id)) {
+        const job = getSessionJob(id);
+        setStatus(job ? jobLabel(job) : "正在处理...");
+      } else {
+        setStatus("就绪");
+      }
     }
 
     async function deleteSession(id = state.session && state.session.id) {
@@ -3952,6 +4083,7 @@
 
       const aborter = new AbortController();
       let assistantText = "";
+      let reasoningText = "";
       const assistantTemp = {
         id: `draft_chat_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
         role: "assistant",
@@ -3961,6 +4093,7 @@
       };
       const job = startSessionJob(sessionId, {
         type: "chat",
+        draftAssistantId: assistantTemp.id,
         aborter,
         tempMessages: [assistantTemp],
         assistantContent: "",
@@ -3999,7 +4132,15 @@
             const line = event.split(/\r?\n/).find((row) => row.startsWith("data:"));
             if (!line) continue;
             const data = JSON.parse(line.slice(5).trim());
-            if (data.type === "delta") {
+            if (data.type === "reasoning_delta") {
+              if (!assistantText.trim() && data.content) {
+                reasoningText = appendReasoningPreview(reasoningText, data.content);
+                job.assistantContent = `思考中...\n\n${reasoningText}`;
+                assistantTemp.content = job.assistantContent;
+                setStreamingBubbleMarkdown(job.bubble, job.assistantContent, sessionId);
+                if (activeSessionId() === sessionId) setStatus("正在推理...");
+              }
+            } else if (data.type === "delta") {
               assistantText += data.content;
               job.assistantContent = assistantText;
               assistantTemp.content = assistantText;
@@ -4093,7 +4234,7 @@
       const referenceImages = state.referenceImages.slice();
       const requestOptions = {
         n: Number($("imageCount").value),
-        size: normalizeImageSizeValue($("imageSize").value),
+        size: imageSizeFromControls(),
         quality: normalizeImageQualityValue($("imageQuality").value),
         responseFormat: (state.settings && state.settings.imageResponseFormat) || "auto"
       };
@@ -4118,6 +4259,7 @@
       const aborter = new AbortController();
       const job = startSessionJob(sessionId, {
         type: "image",
+        draftAssistantId: assistantTemp.id,
         aborter,
         tempMessages: [userTemp, assistantTemp],
         assistantContent: assistantTemp.content,
@@ -4132,6 +4274,7 @@
           body: JSON.stringify({
             sessionId,
             prompt,
+            draftAssistantId: assistantTemp.id,
             n: requestOptions.n,
             size: requestOptions.size,
             quality: requestOptions.quality,
@@ -4309,6 +4452,7 @@
       $("promptInput").addEventListener("input", () => saveCurrentDraft());
       await loadSettings();
       await loadSessions(true);
+      startRunningPoller();
       if (!state.session) await newSession();
       renderUploadPreview();
       renderReferenceImage();

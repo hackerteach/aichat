@@ -1,6 +1,8 @@
 {
-  "apiBase": "http://149.13.91.52:8080",
+  "apiBase": "http://154.21.198.134:8080",
   "chatModel": "gpt-5.5",
   "imageModel": "gpt-image-2",
-  "apiKey": "123654789123654789"
+  "textReasoningEffort": "high",
+  "imageReasoningEffort": "high",
+  "apiKey": "123654789132654789"
 }
